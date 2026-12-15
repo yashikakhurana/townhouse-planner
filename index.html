@@ -24,12 +24,16 @@
   --good:#4fd18b; --bad:#ff8a80;
   --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b;
 }}
+:root[data-theme="light"]{color-scheme:light}
 :root[data-theme="dark"]{
   color-scheme: dark;
   --bg:#0f151d; --surface:#17202b; --ink:#eaf0f7; --ink2:#9aa7b8; --line:#2a3644; --accent:#6aabf1; --accent-soft:#1d2d44;
   --good:#4fd18b; --bad:#ff8a80;
   --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b;
 }
+.themebar{display:flex;gap:0;float:right;margin:0 0 8px 12px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.themebar button{font:inherit;font-size:13px;padding:5px 12px;background:var(--surface);color:var(--ink2);border:0;cursor:pointer}
+.themebar button[aria-pressed=true]{background:var(--accent);color:#fff}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font-body);font-variant-numeric:tabular-nums}
 .wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:20px}
@@ -106,7 +110,8 @@ tr.sel td{background:var(--accent-soft);font-weight:600}
 <body>
 <div class="wrap">
 
-<header>
+<header style="position:relative">
+  <div class="themebar" role="group" aria-label="Colour theme"><button type="button" data-theme-set="auto">Auto</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
   <h1>Vancouver townhouse down payment planner</h1>
   <p class="sub" style="margin-top:8px">First-time buyer, $600k to $850k. Move the sliders to see monthly cost, total paid, cash needed up front, and whether putting extra cash into an ETF beats putting it into the house. Rates and rules as of December 2026.</p>
 </header>
@@ -860,6 +865,18 @@ $("listing").addEventListener("input", () => { if ($("listing").value !== "") { 
 document.querySelectorAll("input,select").forEach((el) => el.addEventListener("input", render));
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 120); });
 render();
+
+// ---------- theme toggle ----------
+(function () {
+  let mode = "auto";
+  try { mode = localStorage.getItem("lng-theme") || "auto"; } catch (e) {}
+  const apply = () => {
+    if (mode === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", mode);
+    document.querySelectorAll("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === mode)));
+  };
+  document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => { mode = b.dataset.themeSet; try { localStorage.setItem("lng-theme", mode); } catch (e) {} apply(); }));
+  apply();
+})();
 </script>
 </body>
 </html>
