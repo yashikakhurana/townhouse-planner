@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Langley townhouse listings</title>
+<meta name="claude:search" content="Interactive mortgage planner for a first-time buyer of a Vancouver townhouse priced $450k to $800k. Compare down payments, CMHC premiums, monthly payments, total interest, closing costs and what happens if the extra cash goes into an ETF instead. Tables, heat maps and charts that update as you change sliders. Also known as a mortgage calculator or rent-vs-invest comparison.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: cool slate neutrals, one blue accent; serif headings, plex body. Layout: control rail on top, then sections read top to bottom. */
+:root{
+  color-scheme: light;
+  --bg:#f2f5f9; --surface:#ffffff; --ink:#14202e; --ink2:#5a6676; --line:#dde3ec; --accent:#1757ac; --accent-soft:#e4eefb;
+  --good:#0a7a3d; --bad:#b3261e;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-head:"Source Serif 4",Georgia,serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  color-scheme: dark;
+  --bg:#0f151d; --surface:#17202b; --ink:#eaf0f7; --ink2:#9aa7b8; --line:#2a3644; --accent:#6aabf1; --accent-soft:#1d2d44;
+  --good:#4fd18b; --bad:#ff8a80;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b;
+}}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0f151d; --surface:#17202b; --ink:#eaf0f7; --ink2:#9aa7b8; --line:#2a3644; --accent:#6aabf1; --accent-soft:#1d2d44;
+  --good:#4fd18b; --bad:#ff8a80;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b;
+}
+.themebar{display:flex;gap:0;float:right;margin:0 0 8px 12px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.themebar button{font:inherit;font-size:13px;padding:5px 12px;background:var(--surface);color:var(--ink2);border:0;cursor:pointer}
+.themebar button[aria-pressed=true]{background:var(--accent);color:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font-body);font-variant-numeric:tabular-nums}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:20px}
+h1{font:700 30px/1.15 var(--font-head);margin:0;text-wrap:balance}
+h2{font:600 21px/1.25 var(--font-head);margin:0 0 4px;text-wrap:balance}
+h3{font:600 14px/1.3 var(--font-body);margin:0 0 8px}
+p{margin:0}
+.sub{color:var(--ink2);max-width:70ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.note{color:var(--ink2);font-size:13px;max-width:78ch}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2)}
+label b{color:var(--ink);font-weight:600;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=number],select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1;font:inherit;color:var(--ink);background:var(--bg);border:0;padding:6px 8px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.tile{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--bg)}
+.tile .k{font-size:12px;color:var(--ink2)}
+.tile .v{font:600 24px/1.2 var(--font-head);margin-top:2px}
+.tile .d{font-size:12px;color:var(--ink2);margin-top:2px}
+.tblwrap{overflow-x:auto}
+.tblwrap table.cmp{min-width:0}
+table.cmp th,table.cmp td{padding:7px 6px;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:560px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:600;color:var(--ink2);font-size:12.5px;background:var(--surface);position:sticky;top:0}
+tr.hl td{background:var(--accent-soft);font-weight:600}
+td.na{color:var(--ink2)}
+.pos{color:var(--good);font-weight:600}.neg{color:var(--bad);font-weight:600}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{fill:var(--ink2);font:12px var(--font-body)}
+.chart .lab{fill:var(--ink);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:7px 10px;border-radius:6px;font-size:12.5px;line-height:1.45;z-index:9;display:none;max-width:260px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.verdict{background:var(--accent-soft);border-left:4px solid var(--accent);padding:12px 14px;border-radius:6px}
+.verdict b{font-weight:600}
+ul.src{margin:0;padding-left:18px;font-size:13px;color:var(--ink2)}
+ul.src a{color:var(--accent)}
+.pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+
+.lcard{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline}
+.lcard b{font:600 17px var(--font-head)}
+.lcard a{color:var(--accent)}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.filters label{min-width:150px}
+th.sort{cursor:pointer;user-select:none}
+th.sort:hover{color:var(--ink)}
+th.sort[aria-sort]::after{content:" \25B2";font-size:9px}
+th.sort[aria-sort=descending]::after{content:" \25BC"}
+.btn{font:inherit;font-size:12.5px;color:var(--accent);background:transparent;border:1px solid var(--accent);border-radius:6px;padding:3px 10px;cursor:pointer}
+.btn:hover{background:var(--accent-soft)}
+.star{color:var(--s4);font-weight:700}
+#listTable th:nth-child(3),#listTable td:nth-child(3),#listTable th:nth-child(4),#listTable td:nth-child(4){text-align:left}
+#listTable th{white-space:normal}
+#listTable th:first-child,#listTable td:first-child{text-align:center;width:44px}
+.fb{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;border:1px solid var(--line,#ccc);white-space:nowrap}
+.fb-Y{background:#dff3e4;color:#14532d;border-color:#9bd3ab}.fb-L{background:#fdf1d3;color:#6b4a00;border-color:#e6cf8f}.fb-N,.fb-q{color:var(--ink2);background:transparent}
+.sc{display:inline-block;min-width:34px;padding:1px 8px;border-radius:10px;font-weight:600;color:#fff}.sc-hi{background:#2e7d4f}.sc-mid{background:#b7791f}.sc-lo{background:#a94442}
+.favbtn{font-size:20px;line-height:1;background:transparent;border:0;cursor:pointer;color:var(--ink2);padding:2px 6px}
+.favbtn[aria-pressed=true]{color:var(--s4)}
+#pdfMsg{font-size:13px;color:var(--ink2)}
+tr.sel td{background:var(--accent-soft);font-weight:600}
+@media (prefers-reduced-motion:no-preference){.tile,.card{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header style="position:relative">
+  <div class="themebar" role="group" aria-label="Colour theme"><button type="button" data-theme-set="auto">Auto</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
+  <h1>Langley townhouse listings</h1>
+  <p class="sub" style="margin-top:8px">28 Langley townhouses under $750k, with features, walking-area connectivity and the monthly cost of each. Compare, star favourites and export them to PDF.</p>
+  <p style="margin-top:10px"><a class="btn" style="text-decoration:none;display:inline-block" href="index.html">&larr; Back to the down payment planner</a></p>
+</header>
+
+<section class="card" aria-labelledby="inputs-h">
+  <h2 id="inputs-h">Mortgage assumptions for the table</h2>
+  <div class="grid">
+    <label><span>Down payment used in the table</span><select id="selDown"><option value="0">Minimum allowed</option><option value="1">10%</option><option value="2">15%</option><option value="3">20%</option><option value="4">25%</option></select></label>
+    <label><span>Amortization</span><div class="seg" role="group" aria-label="Amortization"><button type="button" data-am="25" aria-pressed="true">25 years</button><button type="button" data-am="30" aria-pressed="false">30 years</button></div></label>
+    <label><span>5-yr fixed rate, under 20% down (%)</span><input type="number" id="rateIns" step="0.05" value="4.40"></label>
+    <label><span>5-yr fixed rate, 20%+ down (%)</span><input type="number" id="rateUnins" step="0.05" value="4.75"></label>
+    <label><span>Property tax (% of price/yr)</span><input type="number" id="ptax" step="0.05" value="0.30"></label>
+    <label><span>Closing costs besides transfer tax ($)</span><input type="number" id="closeOther" step="500" value="4000"></label>
+  </div>
+  <input type="hidden" id="strata" value="450"><input type="hidden" id="tax" value="0"><input type="hidden" id="growth" value="2.0">
+</section>
+
+<section class="card" aria-labelledby="ls-h">
+  <div><h2 id="ls-h">Langley townhouses under $750k</h2>
+  <p class="note">Press "Open in planner" on any row to carry its price and strata fee into the planner. Monthly and closing figures use the assumptions above. Data is from a listing site copy dated Dec 14, 2026, so confirm each home is still active.</p></div>
+  <div class="filters">
+    <label><span>Bedrooms</span><select id="fBeds"><option value="0">Any</option><option value="3">3 or more</option><option value="2">2 only</option></select></label>
+    <label><span>Area</span><select id="fArea"><option value="">All areas</option><option>Willoughby Heights</option><option>Walnut Grove</option><option>Langley City</option><option>Murrayville</option></select></label>
+    <label style="flex-direction:row;align-items:center;gap:8px;min-width:0"><input type="checkbox" id="fPicks"><span>Top 10 picks only</span></label>
+    <label style="flex-direction:row;align-items:center;gap:8px;min-width:0"><input type="checkbox" id="fFavs"><span>Favourites only (<span id="favCount">0</span>)</span></label>
+    <button type="button" class="btn" id="pdfBtn" hidden>Export favourites as PDF</button>
+    <span id="pdfMsg" role="status"></span>
+  </div>
+  <div class="tblwrap" style="max-height:560px;overflow-y:auto"><table class="cmp" id="listTable" style="min-width:1500px"></table></div>
+  <p class="note" id="listCount"></p>
+</section>
+
+
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+// Mortgage + ETF scenario engine (Canadian rules, Dec 2026 assumptions)
+const Engine = (() => {
+  const minDown = (p) => 0.05 * Math.min(p, 500000) + 0.10 * Math.max(0, p - 500000);
+
+  // CMHC premium rate by down payment share. +0.20 for 30-yr amortization (first-time buyers).
+  const premiumRate = (downPct, amort) => {
+    let r = 0;
+    if (downPct >= 0.20) return 0;
+    if (downPct >= 0.15) r = 0.028;
+    else if (downPct >= 0.10) r = 0.031;
+    else r = 0.040;
+    return r + (amort > 25 ? 0.002 : 0);
+  };
+
+  // BC property transfer tax with first-time buyer exemption (rules from BC gov, Apr 2024 onward)
+  const pttBase = (v) => {
+    let t = 0.01 * Math.min(v, 200000);
+    if (v > 200000) t += 0.02 * (Math.min(v, 2000000) - 200000);
+    if (v > 2000000) t += 0.03 * (Math.min(v, 3000000) - 2000000);
+    if (v > 3000000) t += 0.05 * (v - 3000000);
+    return t;
+  };
+  const pttFTB = (v) => {
+    const base = pttBase(v);
+    let ex;
+    if (v <= 500000) ex = base;
+    else if (v <= 835000) ex = 8000;
+    else if (v < 860000) ex = Math.max(0, 8000 - 320 * ((v - 835000) / 1000));
+    else ex = 0;
+    return Math.max(0, base - ex);
+  };
+
+  // Canadian mortgages compound semi-annually
+  const monthlyRate = (annual) => Math.pow(1 + annual / 2, 1 / 6) - 1;
+  const payment = (loan, annual, years) => {
+    const i = monthlyRate(annual), n = years * 12;
+    return loan * i / (1 - Math.pow(1 + i, -n));
+  };
+  const balanceAfter = (loan, annual, years, months) => {
+    const i = monthlyRate(annual), n = years * 12, pmt = payment(loan, annual, years);
+    return loan * Math.pow(1 + i, months) - pmt * (Math.pow(1 + i, months) - 1) / i;
+  };
+
+  // Scenario for one price / down payment
+  function scenario(cfg, price, downPct) {
+    const down = price * downPct;
+    const baseLoan = price - down;
+    const prem = baseLoan * premiumRate(downPct, cfg.amort);
+    const loan = baseLoan + prem;
+    const rate = downPct >= 0.20 ? cfg.rateUninsured : cfg.rateInsured;
+    const pmt = payment(loan, rate, cfg.amort);
+    const totalPaid = pmt * cfg.amort * 12;
+    const interest = totalPaid - loan;
+    const ptt = pttFTB(price);
+    const closing = ptt + cfg.otherClosing;
+    const propTaxM = price * cfg.propTaxPct / 12;
+    const maintM = price * cfg.maintPct / 12;
+    const ownM = propTaxM + cfg.strata + cfg.insurance + maintM;
+    // stress test + approximate gross income needed (GDS 39%)
+    const qRate = Math.max(rate + 0.02, 0.0525);
+    const qPmt = payment(loan, qRate, cfg.amort);
+    const gds = qPmt + propTaxM + cfg.heat + 0.5 * cfg.strata;
+    const incomeNeeded = gds / 0.39 * 12;
+    return { price, downPct, down, baseLoan, prem, premRate: premiumRate(downPct, cfg.amort), loan, rate, pmt,
+      totalPaid, interest, costOfBorrowing: interest + prem, ptt, closing, cashNeeded: down + closing,
+      ownM, propTaxM, allIn: pmt + ownM, qRate, qPmt, incomeNeeded,
+      bal5: balanceAfter(loan, rate, cfg.amort, 60), bal10: balanceAfter(loan, rate, cfg.amort, 120) };
+  }
+
+  // Net financial position by year when you put `downPct` down and invest the rest of your cash
+  // (lump sum now, plus the monthly payment saved versus the minimum-down case).
+  // Returns array of {year, balance, portfolio, equity, netWorth} for years 0..horizon
+  function track(cfg, price, downPct, budgetPmt, cash, etfReturn, years) {
+    const s = scenario(cfg, price, downPct);
+    const iM = monthlyRate(s.rate);
+    const eff = etfReturn * (1 - cfg.taxDrag);
+    const rM = Math.pow(1 + eff, 1 / 12) - 1;
+    let bal = s.loan, port = Math.max(0, cash - s.down);
+    const out = [];
+    const push = (y) => {
+      const home = price * Math.pow(1 + cfg.homeGrowth, y);
+      out.push({ year: y, balance: bal, portfolio: port, home, netWorth: home - bal + port });
+    };
+    push(0);
+    for (let m = 1; m <= years * 12; m++) {
+      const interestM = bal * iM;
+      bal = Math.max(0, bal + interestM - Math.min(s.pmt, bal + interestM));
+      port = port * (1 + rM) + Math.max(0, budgetPmt - s.pmt);
+      if (m % 12 === 0) push(m / 12);
+    }
+    return { s, rows: out };
+  }
+
+  // Break-even ETF return: the return at which `lowDown` strategy ties `highDown` at the horizon
+  function breakEven(cfg, price, lowPct, highPct, years) {
+    const low = scenario(cfg, price, lowPct), cash = price * highPct;
+    const f = (r) => track(cfg, price, lowPct, low.pmt, cash, r, years).rows.at(-1).netWorth -
+                     track(cfg, price, highPct, low.pmt, cash, r, years).rows.at(-1).netWorth;
+    let lo = -0.05, hi = 0.30;
+    if (f(lo) * f(hi) > 0) return null;
+    for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; (f(lo) * f(mid) <= 0) ? hi = mid : lo = mid; }
+    return (lo + hi) / 2;
+  }
+
+
+  // Payment frequency schedule (semi-annual compounding). Accelerated = monthly payment / 2 (bi-weekly) or / 4 (weekly).
+  const FREQ = {
+    monthly: { label: "Monthly", ppy: 12, acc: false },
+    semi: { label: "Semi-monthly (twice a month)", ppy: 24, acc: false },
+    bi: { label: "Bi-weekly", ppy: 26, acc: false },
+    abi: { label: "Accelerated bi-weekly", ppy: 26, acc: true },
+    wk: { label: "Weekly", ppy: 52, acc: false },
+    awk: { label: "Accelerated weekly", ppy: 52, acc: true },
+  };
+  function schedule(loan, annual, years, key) {
+    const F = FREQ[key], ppy = F.ppy, i = Math.pow(1 + annual / 2, 2 / ppy) - 1;
+    const monthly = payment(loan, annual, years);
+    const pmt = F.acc ? monthly / (ppy === 26 ? 2 : 4) : loan * i / (1 - Math.pow(1 + i, -years * ppy));
+    let bal = loan, k = 0, interest = 0; const yearEnd = [loan];
+    while (bal > 0.005 && k < years * ppy * 2) {
+      const it = bal * i; interest += it; bal = bal + it - Math.min(pmt, bal + it); k++;
+      if (k % ppy === 0) yearEnd.push(Math.max(0, bal));
+    }
+    while (yearEnd.length <= years) yearEnd.push(0);
+    return { key, label: F.label, ppy, pmt, perYear: pmt * ppy, payments: k, yearsToPay: k / ppy, interest, yearEnd };
+  }
+
+  return { FREQ, schedule, minDown, premiumRate, pttBase, pttFTB, monthlyRate, payment, balanceAfter, scenario, track, breakEven };
+})();
+
+
+</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const money = (n) => (n < 0 ? "-$" : "$") + Math.round(Math.abs(n)).toLocaleString("en-CA");
+const moneyK = (n) => (n < 0 ? "-$" : "$") + (Math.abs(n) >= 1e6 ? (Math.abs(n) / 1e6).toFixed(2) + "M" : Math.round(Math.abs(n) / 1000) + "k");
+const pct = (n, d = 1) => (n * 100).toFixed(d) + "%";
+const signed = (n) => `<span class="${n >= 0 ? "pos" : "neg"}">${n >= 0 ? "+" : "-"}${money(Math.abs(n))}</span>`;
+let amort = 25;
+
+function cfg() {
+  return {
+    amort, rateInsured: +$("rateIns").value / 100, rateUninsured: +$("rateUnins").value / 100,
+    otherClosing: +$("closeOther").value, propTaxPct: +$("ptax").value / 100, strata: +$("strata").value,
+    insurance: 50, maintPct: 0.0025, heat: 100, taxDrag: +$("tax").value, homeGrowth: +$("growth").value / 100,
+  };
+}
+const downOptions = (price) => [Engine.minDown(price) / price, 0.10, 0.15, 0.20, 0.25];
+const dLabel = (d, i) => (i === 0 ? `Min ${pct(d)}` : pct(d, 0));
+
+// ---------- listings ----------
+const LISTINGS = [
+  ["110-20498 82 Ave","Willoughby Heights",725000,3,3,1465,213,2019,20,1],
+  ["6651 203 St","Willoughby Heights",719900,3,3,1540,368,2003,40,2],
+  ["20875 88 Ave","Walnut Grove",709900,3,3,1442,331,2004,29,3],
+  ["20738 84 Ave #10","Willoughby Heights",728000,3,3,1502,381,2011,36,4],
+  ["19752 55a Ave","Langley City",699990,3,3,1514,471,2014,29,5],
+  ["20723 Fraser Hwy #01","Langley City",730000,3,3,1522,456,2018,33,6],
+  ["20723 Fraser Hwy #20","Langley City",699999,3,3,1341,391,2018,13,7],
+  ["20451 84 Ave","Willoughby Heights",740000,3,3,1277,254,2018,35,8],
+  ["20760 Duncan Way","Langley City",739900,3,3,1597,492,2004,40,9],
+  ["9539 208 St #5","Walnut Grove",699000,3,3,1322,335,1992,33,10],
+  ["20460 66 Ave #37","Willoughby Heights",638000,2,3,1271,383,2004,28,0],
+  ["8250 209b St","Willoughby Heights",685000,2,3,1281,318,2011,35,0],
+  ["7918 204b St","Willoughby Heights",749900,2,3,1271,217,2026,3,0],
+  ["21937 48 Ave #508","Murrayville",624900,2,2,1464,434,1988,39,0],
+  ["20857 77a Ave #86","Willoughby Heights",699900,2,3,1177,220,2018,39,0],
+  ["8438 207a St #60","Willoughby Heights",734900,2,3,1264,342,2015,24,0],
+  ["5330 198 St #107","Langley City",729900,3,3,1364,513,2024,32,0],
+  ["8890 Walnut Grove Dr #37","Walnut Grove",645000,2,1,1275,375,1997,20,0],
+  ["7938 209 St","Willoughby Heights",725000,3,2,1375,353,2011,40,0],
+  ["20087 68 Ave #B210","Willoughby Heights",729000,3,3,1624,692,2019,35,0],
+  ["8889 212th St #3","Walnut Grove",719900,2,2,1217,435,1990,40,0],
+  ["21937 48 Ave #1309","Murrayville",629900,2,2,1390,398,1991,15,0],
+  ["6450 199 St","Willoughby Heights",639800,2,2,1204,361,2002,33,0],
+  ["19649 53 Ave","Langley City",750000,2,2,1396,438,1991,38,0],
+  ["20087 68 Ave #B215","Willoughby Heights",620000,2,3,1226,535,2019,29,0],
+  ["20857 77a Ave #63","Willoughby Heights",735000,2,3,1437,340,2017,26,0],
+  ["20487 65 Ave","Willoughby Heights",715000,2,3,1414,null,2011,40,0],
+  ["20761 Duncan Way","Langley City",749999,3,3,1287,454,2004,39,0],
+].map((r, id) => ({ id, addr: r[0], area: r[1], price: r[2], bd: r[3], ba: r[4], sf: r[5], strata: r[6], built: r[7], dom: r[8], pick: r[9], psf: r[2] / r[5] }));
+
+
+// ---------- neighbourhood and features ----------
+// Y = confirmed in a listing for this unit, L = likely (seen in other units of the same complex), N = not mentioned in anything found, ? = not assessed
+const FEAT = {
+  0: { flex: "N", garage: "Y", yard: "Y", roof: "N", ll: [49.14836, -122.65489] },
+  1: { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.12363, -122.66070] },
+  2: { flex: "N", garage: "L", yard: "N", roof: "N", ll: [49.16285, -122.64358] },
+  3: { flex: "L", garage: "L", yard: "L", roof: "N", ll: [49.15427, -122.64700] },
+  4: { flex: "N", garage: "Y", yard: "N", roof: "N", ll: [49.10307, -122.67569] },
+  5: { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.10372, -122.64867] },
+  6: { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.10372, -122.64867] },
+  7: { flex: "L", garage: "Y", yard: "Y", roof: "N", ll: [49.15612, -122.65610] },
+  8: { flex: "N", garage: "L", yard: "L", roof: "N", ll: [49.10699, -122.64956] },
+  9: { flex: "N", garage: "N", yard: "L", roof: "N", ll: [49.17592, -122.64657] },
+};
+const GROCERY = [[49.14540,-122.64957],[49.16581,-122.66334],[49.11960,-122.66113],[49.12144,-122.66109],[49.16281,-122.63592],[49.10746,-122.66306],[49.10230,-122.65817],[49.10260,-122.64426],[49.17714,-122.64664]];
+const PHARMACY = [[49.14906,-122.65808],[49.14530,-122.64849],[49.12016,-122.66118],[49.11816,-122.67145],[49.16312,-122.63974],[49.16253,-122.63366],[49.10602,-122.66272],[49.10694,-122.66183],[49.10334,-122.65092],[49.10448,-122.65050],[49.15900,-122.65980],[49.15552,-122.66693],[49.10789,-122.65031]];
+const BUS = [[49.14506,-122.64598],[49.14854,-122.64556],[49.15328,-122.64560],[49.15584,-122.64561],[49.16284,-122.64693],[49.16208,-122.64595],[49.17689,-122.64562],[49.17706,-122.64735],[49.10331,-122.64667],[49.10196,-122.64694],[49.10761,-122.65131],[49.12304,-122.65989],[49.15970,-122.66059],[49.10431,-122.67564],[49.10368,-122.68008],[49.10635,-122.65449]];
+const SKY = [49.10635, -122.65449]; // Langley Centre exchange, used as the stand-in for the future Langley City Centre SkyTrain station
+const FLAB = { Y: "Yes", L: "Likely", N: "Not found", "?": "?" };
+function metres(a, b) { const r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r; const x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2; return 2 * 6371000 * Math.asin(Math.sqrt(x)); }
+const nearest = (p, list) => Math.round(Math.min(...list.map((q) => metres(p, q))) / 10) * 10;
+const lin = (d, full, zero) => Math.max(0, Math.min(1, (zero - d) / (zero - full)));
+function enrich(L) {
+  const f = FEAT[L.id];
+  if (!f) { L.flex = L.garage = L.yard = L.roof = "?"; L.dG = L.dP = L.dB = L.dS = null; L.score = null; return; }
+  Object.assign(L, { flex: f.flex, garage: f.garage, yard: f.yard, roof: f.roof });
+  L.dG = nearest(f.ll, GROCERY); L.dP = nearest(f.ll, PHARMACY); L.dB = nearest(f.ll, BUS); L.dS = nearest(f.ll, [SKY]);
+  L.score = Math.round(30 * lin(L.dG, 400, 2500) + 20 * lin(L.dP, 400, 2500) + 25 * lin(L.dB, 150, 1000) + 25 * lin(L.dS, 800, 6000));
+}
+const fmtD = (d) => d == null ? "?" : d >= 1000 ? (d / 1000).toFixed(1) + " km" : d + " m";
+
+LISTINGS.forEach(enrich);
+let favs = new Set();
+try { favs = new Set(JSON.parse(localStorage.getItem("lng-favs") || "[]")); } catch (e) {}
+const saveFavs = () => { try { localStorage.setItem("lng-favs", JSON.stringify([...favs])); } catch (e) {} };
+let dl = null;
+(async () => { try { if (typeof claude !== "undefined" && claude.use) dl = await claude.use("downloads"); } catch (e) { dl = null; } $("pdfBtn").hidden = false; })();
+
+// Minimal PDF writer: Helvetica text and rules, landscape letter, ASCII only
+function makePdf(pages) {
+  const esc = (s) => String(s).replace(/[^\x20-\x7e]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  const objs = [];
+  const add = (s) => { objs.push(s); return objs.length; };
+  add("<< /Type /Catalog /Pages 2 0 R >>");
+  add("PAGES");
+  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+  const kids = [];
+  pages.forEach((items) => {
+    let c = "";
+    items.forEach((it) => {
+      if (it.line) c += `0.75 G 0.5 w ${it.line[0]} ${it.line[1]} m ${it.line[2]} ${it.line[3]} l S\n`;
+      else c += `BT /${it.bold ? "F2" : "F1"} ${it.size || 9} Tf ${it.gray != null ? it.gray + " g" : "0 g"} ${it.x} ${it.y} Td (${esc(it.text)}) Tj ET\n`;
+    });
+    const cid = add(`<< /Length ${c.length} >>\nstream\n${c}endstream`);
+    kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${cid} 0 R >>`));
+  });
+  objs[1] = `<< /Type /Pages /Kids [${kids.map((k) => k + " 0 R").join(" ")}] /Count ${kids.length} >>`;
+  let out = "%PDF-1.4\n"; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xr = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((o) => String(o).padStart(10, "0") + " 00000 n \n").join("");
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  return new TextEncoder().encode(out);
+}
+function favouritesPdf() {
+  const list = LISTINGS.filter((l) => favs.has(l.id)).sort((a, b) => a.price - b.price);
+  const c = cfg(), di = +$("selDown").value || 0;
+  const pages = []; let cur = [], y = 560;
+  const newPage = () => { pages.push(cur); cur = []; y = 560; };
+  const text = (x, size, s, bold, gray) => cur.push({ x, y, size, text: s, bold, gray });
+  const need = (h) => { if (y - h < 50) newPage(); };
+  text(36, 20, "Langley townhouse favourites", true); y -= 18;
+  const d0 = downOptions(list[0].price)[di];
+  text(36, 9, `Prepared ${new Date().toISOString().slice(0, 10)}. Assumes ${di === 0 ? "the minimum down payment for each home" : (d0 * 100).toFixed(0) + "% down"}, ${amort}-year amortization, ${(c.rateInsured * 100).toFixed(2)}% rate under 20% down, ${(c.rateUninsured * 100).toFixed(2)}% at 20%+ down.`, false, 0.35); y -= 12;
+  text(36, 9, `Property tax ${(c.propTaxPct * 100).toFixed(2)}% of price, $50/month insurance, 0.25% of price a year for upkeep. First-time buyer transfer tax exemption applied. Not financial advice.`, false, 0.35); y -= 24;
+  const head = (cols, label) => { need(60); text(36, 11, label, true); y -= 16; cols.forEach(([x, h]) => text(x, 8.5, h, true, 0.3)); y -= 5; cur.push({ line: [36, y, 756, y] }); y -= 13; };
+  const t1 = [[36, "Address"], [160, "Area"], [250, "Price"], [305, "Bd/Ba"], [345, "Sq ft"], [390, "$/sq ft"], [440, "Strata"], [485, "Built"], [525, "Days"], [565, "All-in/mo"], [640, "Cash to close"], [710, "Pick"]];
+  head(t1, "Side by side");
+  const rows = list.map((l) => ({ l, s: listingCalc(l) }));
+  rows.forEach(({ l, s }) => {
+    need(16);
+    const v = [l.addr, l.area, money(l.price), `${l.bd}/${l.ba}`, l.sf.toLocaleString("en-CA"), money(l.psf), l.strata == null ? "n/a" : money(l.strata), String(l.built), String(l.dom), money(s.allIn), money(s.cashNeeded), l.pick ? "#" + l.pick : "-"];
+    t1.forEach(([x], i) => text(x, 9, v[i])); y -= 15;
+  });
+  y -= 14;
+  const t2 = [[36, "Address"], [200, "Mortgage"], [270, "CMHC premium"], [350, "Monthly payment"], [440, "Interest + premium"], [545, "Balance at 5 yrs"], [640, "Income to qualify"]];
+  head(t2, "Mortgage detail");
+  rows.forEach(({ l, s }) => {
+    need(16);
+    const v = [l.addr, money(s.loan), money(s.prem), money(s.pmt), money(s.costOfBorrowing), money(s.bal5), money(Math.round(s.incomeNeeded / 1000) * 1000)];
+    t2.forEach(([x], i) => text(x, 9, v[i])); y -= 15;
+  });
+  y -= 14;
+  const t3 = [[36, "Address"], [150, "Score"], [190, "Flex"], [245, "Garage"], [305, "Backyard"], [365, "Roof patio"], [430, "Grocery"], [490, "Pharmacy"], [555, "Bus stop"], [620, "SkyTrain (future)"]];
+  head(t3, "Features and connectivity");
+  rows.forEach(({ l }) => {
+    need(16);
+    const v = [l.addr, l.score == null ? "?" : String(l.score), FLAB[l.flex], FLAB[l.garage], FLAB[l.yard], FLAB[l.roof], fmtD(l.dG), fmtD(l.dP), fmtD(l.dB), fmtD(l.dS)];
+    t3.forEach(([x], i) => text(x, 9, v[i])); y -= 15;
+  });
+  y -= 14; need(110);
+  ["Features: Yes = confirmed in a listing for that unit. Likely = seen in other units of the same complex. Not found = nothing mentioned in the listings found. ? = not assessed.",
+   "Distances are straight-line to the nearest grocery store, pharmacy and bus stop, from a limited list of places, so walking distance is longer. SkyTrain is the Langley Centre exchange as a stand-in",
+   "for the future Langley City Centre station, expected late 2029. Score (0-100): grocery 30, pharmacy 20, bus stop 25, SkyTrain 25 points, each scaled by distance.",
+   "All-in monthly = mortgage payment plus property tax, strata, insurance and upkeep. Cash to close = down payment, transfer tax and $" + c.otherClosing.toLocaleString("en-CA") + " of other costs.",
+   "Listing data comes from a listing site copy dated Dec 14, 2026 and may be out of date. Confirm each home is active and ask for strata minutes, the depreciation report",
+   "and the contingency reserve balance before making an offer. Income to qualify uses the stress test and a 39% housing ratio with no other debts."].forEach((s) => { text(36, 8.5, s, false, 0.35); y -= 12; });
+  pages.push(cur);
+  return makePdf(pages);
+}
+let priceOverride = null, listSort = { key: "pick", dir: 1 };
+
+function listingCalc(L) {
+  const c = cfg(); if (L.strata != null) c.strata = L.strata;
+  const d = downOptions(L.price)[+$("selDown").value || 0];
+  return Engine.scenario(c, L.price, d);
+}
+function featCells(l) {
+  const b = (v) => `<td><span class="fb fb-${v === "?" ? "q" : v}" title="${v === "Y" ? "Confirmed in a listing for this unit" : v === "L" ? "Likely: seen in other units of this complex" : v === "N" ? "Not mentioned in anything found" : "Not assessed"}">${FLAB[v]}</span></td>`;
+  const sc = l.score == null ? '<td><span class="fb fb-q">?</span></td>' : `<td><span class="sc ${l.score >= 70 ? "sc-hi" : l.score >= 45 ? "sc-mid" : "sc-lo"}">${l.score}</span></td>`;
+  return sc + b(l.flex) + b(l.garage) + b(l.yard) + b(l.roof) + `<td>${fmtD(l.dG)}</td><td>${fmtD(l.dP)}</td><td>${fmtD(l.dB)}</td><td>${fmtD(l.dS)}</td>`;
+}
+function renderListings() {
+  const cur = null;
+  const minBd = +$("fBeds").value, area = $("fArea").value, picks = $("fPicks").checked, onlyFav = $("fFavs").checked;
+  $("favCount").textContent = favs.size;
+  let rows = LISTINGS.filter((l) => (minBd === 0 || (minBd === 3 ? l.bd >= 3 : l.bd === 2)) && (!area || l.area === area) && (!picks || l.pick) && (!onlyFav || favs.has(l.id)));
+  const calc = new Map(rows.map((l) => [l.id, listingCalc(l)]));
+  const val = (l) => ({ fav: favs.has(l.id) ? 0 : 1, pick: l.pick || 99, addr: l.addr, area: l.area, price: l.price, bd: l.bd, sf: l.sf, psf: l.psf, strata: l.strata ?? 9999, built: l.built, dom: l.dom, allIn: calc.get(l.id).allIn, cash: calc.get(l.id).cashNeeded, score: l.score == null ? -1 : l.score, flex: "YLN?".indexOf(l.flex), garage: "YLN?".indexOf(l.garage), yard: "YLN?".indexOf(l.yard), roof: "YLN?".indexOf(l.roof), dG: l.dG ?? 99999, dP: l.dP ?? 99999, dB: l.dB ?? 99999, dS: l.dS ?? 99999 })[listSort.key];
+  rows.sort((a, b) => { const x = val(a), y = val(b); const r = typeof x === "string" ? x.localeCompare(y) : x - y; return (r || a.psf - b.psf) * listSort.dir; });
+  const cols = [["fav", "Fav"], ["pick", "Pick"], ["addr", "Address"], ["area", "Area"], ["price", "Price"], ["bd", "Bd / Ba"], ["sf", "Sq ft"], ["psf", "$/sq ft"], ["strata", "Strata"], ["built", "Built"], ["dom", "Days"], ["allIn", "All-in / mo"], ["cash", "Cash to close"], ["score", "Connect- ivity score"], ["flex", "Flex room"], ["garage", "Garage"], ["yard", "Back- yard"], ["roof", "Roof patio"], ["dG", "Grocery"], ["dP", "Pharmacy"], ["dB", "Bus stop"], ["dS", "SkyTrain (future)"]];
+  $("listTable").innerHTML = `<thead><tr>${cols.map(([k, l]) => `<th class="sort" data-sort="${k}" tabindex="0"${listSort.key === k ? ` aria-sort="${listSort.dir === 1 ? "ascending" : "descending"}"` : ""}>${l}</th>`).join("")}<th></th></tr></thead><tbody>` +
+    rows.map((l) => { const s = calc.get(l.id); return `<tr${cur && cur.id === l.id ? ' class="sel"' : ""}><td><button type="button" class="favbtn" data-fav="${l.id}" aria-pressed="${favs.has(l.id)}" aria-label="${favs.has(l.id) ? "Remove" : "Add"} ${l.addr} ${favs.has(l.id) ? "from" : "to"} favourites" title="Favourite">${favs.has(l.id) ? "\u2605" : "\u2606"}</button></td><td>${l.pick ? `<span class="star">#${l.pick}</span>` : ""}</td><td>${l.addr}</td><td>${l.area}</td><td>${money(l.price)}</td><td>${l.bd} / ${l.ba}</td><td>${l.sf.toLocaleString("en-CA")}</td><td>${money(l.psf)}</td><td>${l.strata == null ? "n/a" : money(l.strata)}</td><td>${l.built}</td><td>${l.dom}</td><td>${money(s.allIn)}</td><td>${money(s.cashNeeded)}</td>${featCells(l)}<td style="white-space:nowrap"><a class="btn" style="text-decoration:none;display:inline-block" href="index.html?price=${l.price}&strata=${l.strata == null ? "" : l.strata}&from=${encodeURIComponent(l.addr)}">Open in planner</a> <a class="btn" style="text-decoration:none;display:inline-block" href="https://www.google.com/search?q=${encodeURIComponent(l.addr + " Langley BC townhouse for sale")}" target="_blank" rel="noopener" aria-label="Find ${l.addr} online">Find online</a></td></tr>`; }).join("") + "</tbody>";
+  $("listCount").textContent = `${rows.length} of ${LISTINGS.length} listings shown. All-in monthly = mortgage payment plus property tax, strata, insurance and upkeep at the highlighted down payment. Only the top 10 picks have neighbourhood and feature data; the rest show ?. Click any column heading to sort.`;
+}
+$("listTable").addEventListener("click", (ev) => {
+  const f = ev.target.closest("[data-fav]"); if (f) { const id = +f.dataset.fav; favs.has(id) ? favs.delete(id) : favs.add(id); saveFavs(); $("pdfMsg").textContent = ""; renderListings(); return; }
+  const h = ev.target.closest("[data-sort]"); if (h) { const k = h.dataset.sort; listSort = { key: k, dir: listSort.key === k ? -listSort.dir : (k === "score" ? -1 : 1) }; renderListings(); }
+});
+$("listTable").addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.matches("[data-sort]")) ev.target.click(); });
+
+document.querySelectorAll("[data-am]").forEach((b) => b.addEventListener("click", () => {
+  amort = +b.dataset.am; document.querySelectorAll("[data-am]").forEach((x) => x.setAttribute("aria-pressed", x === b)); renderListings();
+}));
+$("pdfBtn").addEventListener("click", async () => {
+  const msg = $("pdfMsg");
+  if (!favs.size) { msg.textContent = "Star at least one listing first."; return; }
+  try {
+    const bytes = favouritesPdf();
+    if (dl) await dl.save({ filename: "Langley townhouse favourites.pdf", data: bytes });
+    else {
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      const a = document.createElement("a"); a.href = url; a.download = "Langley townhouse favourites.pdf"; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+    msg.textContent = `Saved ${favs.size} favourite${favs.size === 1 ? "" : "s"} to PDF.`;
+  } catch (e) { msg.textContent = e && e.code === "declined" ? "Save cancelled." : "Could not save the PDF. Try again or open the page in a browser."; }
+});
+document.querySelectorAll("input,select").forEach((el) => el.addEventListener("input", renderListings));
+renderListings();
+
+// ---------- theme toggle ----------
+(function () {
+  let mode = "auto";
+  try { mode = localStorage.getItem("lng-theme") || "auto"; } catch (e) {}
+  const apply = () => {
+    if (mode === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", mode);
+    document.querySelectorAll("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === mode)));
+  };
+  document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => { mode = b.dataset.themeSet; try { localStorage.setItem("lng-theme", mode); } catch (e) {} apply(); }));
+  apply();
+})();
+</script>
+</body>
+</html>
