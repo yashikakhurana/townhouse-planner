@@ -133,7 +133,7 @@ tr.sel td{background:var(--accent-soft);font-weight:600}
 <section class="card" aria-labelledby="sl-h">
   <h2 id="sl-h">Shortlist</h2>
   <p class="note">Checked on Dec 20, 2026. Open houses show the date only, or Not found when I could not find an upcoming one. Monthly cost and cash to close use the assumptions above. A "~" after a strata fee means I did not find the fee and used a default.</p>
-  <div class="tblwrap"><table class="cmp" id="slTable" style="min-width:1750px"></table></div>
+  <div class="tblwrap"><table class="cmp" id="slTable" style="min-width:1550px"></table></div>
   <p class="note" id="slNote">Connectivity score (0 to 100) uses straight-line distance to the nearest grocery store, pharmacy, bus stop and the Langley Centre exchange (standing in for the future SkyTrain station). Locations are approximate, and for 70-20350 68 Ave, 5-6450 and 72-6450 199 St, 60-8438 207A St and 51-4967 220 St I estimated the spot, so treat those scores as rough. Yes means confirmed for this unit, Likely means seen in the same complex, Not found means nothing I saw mentions it.</p>
 </section>
 </div>
@@ -352,7 +352,7 @@ function featCellsSL(l) {
 }
 const q = (r) => encodeURIComponent(r.addr + " Langley BC townhouse for sale");
 function renderSL() {
-  const h = ["Group", "Address", "Status", "Asking price", "Bd / Ba", "Sq ft", "Strata", "Built", "Parking", "Connect- ivity score", "Flex room", "Garage", "Back- yard", "Roof patio", "Grocery", "Pharmacy", "Bus stop", "Sky- Train", "All-in / mo", "Cash to close", "Open house", "Notes", ""];
+  const h = ["Group", "Address", "Status", "Asking price", "Bd / Ba", "Sq ft", "Strata", "Built", "Parking", "Connect- ivity score", "Flex room", "Garage", "Back- yard", "Roof patio", "Grocery", "Pharmacy", "Bus stop", "Sky- Train", "All-in / mo", "Cash to close", "Open house", ""];
   let html = "<thead><tr>" + h.map((x) => `<th>${x}</th>`).join("") + "</tr></thead><tbody>";
   SL.forEach((r) => {
     const s = slCalc(r), ok = r.st === "Active";
@@ -367,7 +367,6 @@ function renderSL() {
       + featCellsSL(r)
       + `<td>${s ? money(s.allIn) : dash}</td><td>${s ? money(s.cashNeeded) : dash}</td>`
       + `<td style="text-align:left">${r.oh === "?" ? dash : r.oh}${r.ohPast ? '<br><span style="color:var(--bad);font-size:12px">Date has passed</span>' : ""}</td>`
-      + `<td style="text-align:left;min-width:220px">${r.note}</td>`
       + `<td style="white-space:nowrap"><a class="btn" style="text-decoration:none;display:inline-block" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q(r)}">Google</a> <a class="btn" style="text-decoration:none;display:inline-block" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("site:realtor.ca " + r.addr.replace(/^(\d+)-/, "$1 ") + " Langley")}">realtor.ca</a>`
       + (r.price == null ? "" : ` <a class="btn" style="text-decoration:none;display:inline-block" href="index.html?price=${r.price}&strata=${r.strata == null ? "" : r.strata}&from=${encodeURIComponent(r.addr)}">Open in planner</a>`)
       + "</td></tr>";
