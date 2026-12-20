@@ -133,8 +133,8 @@ tr.sel td{background:var(--accent-soft);font-weight:600}
 <section class="card" aria-labelledby="sl-h">
   <h2 id="sl-h">Shortlist</h2>
   <p class="note">Checked on Dec 20, 2026. I could not confirm an open house date for any of these; 3-6651 203 St is on realtor.ca's open house list but the date did not load. The open house dates that did show up were all in the past, so ask Rajat or the listing agent for new ones. Monthly cost and cash to close use the assumptions above. A "~" after a strata fee means I did not find the fee and used a default.</p>
-  <div class="tblwrap"><table class="cmp" id="slTable" style="min-width:1250px"></table></div>
-  <p class="note" id="slNote"></p>
+  <div class="tblwrap"><table class="cmp" id="slTable" style="min-width:1750px"></table></div>
+  <p class="note" id="slNote">Connectivity score (0 to 100) uses straight-line distance to the nearest grocery store, pharmacy, bus stop and the Langley Centre exchange (standing in for the future SkyTrain station). Locations are approximate, and for 70-20350 68 Ave, 5-6450 and 72-6450 199 St, 60-8438 207A St and 51-4967 220 St I estimated the spot, so treat those scores as rough. Yes means confirmed for this unit, Likely means seen in the same complex, Not found means nothing I saw mentions it.</p>
 </section>
 </div>
 <div id="tip" role="tooltip"></div>
@@ -306,14 +306,53 @@ const SL = [
 ];
 const GN = { 1: "Rajat", 2: "Rajat + realtor", 3: "Realtor", 4: "Realtor, maybe" };
 
+// Feature flags: Y confirmed for this unit, L likely (seen in this complex), N not found, ? not assessed. Locations are approximate.
+const SLF = {
+  "78-20760 Duncan Way": { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.10699, -122.64956] },
+  "70-20350 68 Ave": { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.1275, -122.6585] },
+  "96-20498 82 Ave": { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.14836, -122.65489] },
+  "27-19752 55A Ave": { flex: "N", garage: "L", yard: "N", roof: "N", ll: [49.10307, -122.67569] },
+  "6-6651 203 St": { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.12363, -122.6607] },
+  "5-6450 199 St": { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.1195, -122.67] },
+  "60-8438 207A St": { flex: "N", garage: "?", yard: "?", roof: "?", ll: [49.1558, -122.6485] },
+  "3-6651 203 St": { flex: "N", garage: "L", yard: "L", roof: "N", ll: [49.12363, -122.6607] },
+  "16-20771 Duncan Way": { flex: "N", garage: "L", yard: "L", roof: "N", ll: [49.10699, -122.64956] },
+  "72-6450 199 St": { flex: "?", garage: "L", yard: "L", roof: "N", ll: [49.1195, -122.67] },
+  "51-4967 220 St": { flex: "N", garage: "L", yard: "L", roof: "N", ll: [49.0975, -122.6262] },
+};
+const GROCERY = [[49.14540,-122.64957],[49.16581,-122.66334],[49.11960,-122.66113],[49.12144,-122.66109],[49.16281,-122.63592],[49.10746,-122.66306],[49.10230,-122.65817],[49.10260,-122.64426],[49.17714,-122.64664]];
+const PHARMACY = [[49.14906,-122.65808],[49.14530,-122.64849],[49.12016,-122.66118],[49.11816,-122.67145],[49.16312,-122.63974],[49.16253,-122.63366],[49.10602,-122.66272],[49.10694,-122.66183],[49.10334,-122.65092],[49.10448,-122.65050],[49.15900,-122.65980],[49.15552,-122.66693],[49.10789,-122.65031]];
+const BUS = [[49.14506,-122.64598],[49.14854,-122.64556],[49.15328,-122.64560],[49.15584,-122.64561],[49.16284,-122.64693],[49.16208,-122.64595],[49.17689,-122.64562],[49.17706,-122.64735],[49.10331,-122.64667],[49.10196,-122.64694],[49.10761,-122.65131],[49.12304,-122.65989],[49.15970,-122.66059],[49.10431,-122.67564],[49.10368,-122.68008],[49.10635,-122.65449]];
+const SKY = [49.10635, -122.65449]; // Langley Centre exchange, used as the stand-in for the future Langley City Centre SkyTrain station
+const FLAB = { Y: "Yes", L: "Likely", N: "Not found", "?": "?" };
+function metres(a, b) { const r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r; const x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2; return 2 * 6371000 * Math.asin(Math.sqrt(x)); }
+const nearest = (p, list) => Math.round(Math.min(...list.map((q) => metres(p, q))) / 10) * 10;
+const lin = (d, full, zero) => Math.max(0, Math.min(1, (zero - d) / (zero - full)));
+const fmtD = (d) => d == null ? "?" : d >= 1000 ? (d / 1000).toFixed(1) + " km" : d + " m";
+
+function enrichSL(r) {
+  const f = SLF[r.addr];
+  if (!f) { r.flex = r.garage = r.yard = r.roof = "?"; r.score = null; return; }
+  Object.assign(r, { flex: f.flex, garage: f.garage, yard: f.yard, roof: f.roof });
+  r.dG = nearest(f.ll, GROCERY); r.dP = nearest(f.ll, PHARMACY); r.dB = nearest(f.ll, BUS); r.dS = nearest(f.ll, [SKY]);
+  r.score = Math.round(30 * lin(r.dG, 400, 2500) + 20 * lin(r.dP, 400, 2500) + 25 * lin(r.dB, 150, 1000) + 25 * lin(r.dS, 800, 6000));
+}
+SL.forEach(enrichSL);
+
 function slCalc(r) {
   if (r.price == null) return null;
   const c = cfg(); c.strata = r.strata != null ? r.strata : 450;
   return Engine.scenario(c, r.price, downOptions(r.price)[+$("selDown").value || 0]);
 }
+
+function featCellsSL(l) {
+  const b = (v) => `<td><span class="fb fb-${v === "?" ? "q" : v}" title="${v === "Y" ? "Confirmed in a listing for this unit" : v === "L" ? "Likely: seen in other units of this complex" : v === "N" ? "Not mentioned in anything found" : "Not assessed"}">${FLAB[v]}</span></td>`;
+  const sc = l.score == null ? '<td><span class="fb fb-q">?</span></td>' : `<td><span class="sc ${l.score >= 70 ? "sc-hi" : l.score >= 45 ? "sc-mid" : "sc-lo"}">${l.score}</span></td>`;
+  return sc + b(l.flex) + b(l.garage) + b(l.yard) + b(l.roof) + `<td>${fmtD(l.dG)}</td><td>${fmtD(l.dP)}</td><td>${fmtD(l.dB)}</td><td>${fmtD(l.dS)}</td>`;
+}
 const q = (r) => encodeURIComponent(r.addr + " Langley BC townhouse for sale");
 function renderSL() {
-  const h = ["Group", "Address", "Status", "Asking price", "Bd / Ba", "Sq ft", "Strata", "Built", "Parking", "All-in / mo", "Cash to close", "Open house", "Notes", ""];
+  const h = ["Group", "Address", "Status", "Asking price", "Bd / Ba", "Sq ft", "Strata", "Built", "Parking", "Connect- ivity score", "Flex room", "Garage", "Back- yard", "Roof patio", "Grocery", "Pharmacy", "Bus stop", "Sky- Train", "All-in / mo", "Cash to close", "Open house", "Notes", ""];
   let html = "<thead><tr>" + h.map((x) => `<th>${x}</th>`).join("") + "</tr></thead><tbody>";
   SL.forEach((r) => {
     const s = slCalc(r), ok = r.st === "Active";
@@ -325,6 +364,7 @@ function renderSL() {
       + `<td>${r.bd == null ? dash : r.bd + " / " + r.ba}</td><td>${r.sf == null ? dash : r.sf.toLocaleString("en-CA")}</td>`
       + `<td>${r.strata == null ? (r.price == null ? dash : "~$450") : money(r.strata)}</td><td>${r.built || dash}</td>`
       + `<td style="text-align:left">${r.park}</td>`
+      + featCellsSL(r)
       + `<td>${s ? money(s.allIn) : dash}</td><td>${s ? money(s.cashNeeded) : dash}</td>`
       + `<td style="text-align:left">${r.oh === "?" ? dash : r.oh}${r.ohPast ? '<br><span style="color:var(--bad);font-size:12px">Date has passed</span>' : ""}</td>`
       + `<td style="text-align:left;min-width:220px">${r.note}</td>`
