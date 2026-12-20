@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortlisted townhouses</title>
+<meta name="claude:search" content="Interactive mortgage planner for a first-time buyer of a Vancouver townhouse priced $450k to $800k. Compare down payments, CMHC premiums, monthly payments, total interest, closing costs and what happens if the extra cash goes into an ETF instead. Tables, heat maps and charts that update as you change sliders. Also known as a mortgage calculator or rent-vs-invest comparison.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: cool slate neutrals, one blue accent; serif headings, plex body. Layout: control rail on top, then sections read top to bottom. */
+:root{
+  color-scheme: light;
+  --bg:#f2f5f9; --surface:#ffffff; --ink:#14202e; --ink2:#5a6676; --line:#dde3ec; --accent:#1757ac; --accent-soft:#e4eefb;
+  --good:#0a7a3d; --bad:#b3261e;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-head:"Source Serif 4",Georgia,serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  color-scheme: dark;
+  --bg:#0f151d; --surface:#17202b; --ink:#eaf0f7; --ink2:#9aa7b8; --line:#2a3644; --accent:#6aabf1; --accent-soft:#1d2d44;
+  --good:#4fd18b; --bad:#ff8a80;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b;
+}}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0f151d; --surface:#17202b; --ink:#eaf0f7; --ink2:#9aa7b8; --line:#2a3644; --accent:#6aabf1; --accent-soft:#1d2d44;
+  --good:#4fd18b; --bad:#ff8a80;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b;
+}
+.themebar{display:flex;gap:0;float:right;margin:0 0 8px 12px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.themebar button{font:inherit;font-size:13px;padding:5px 12px;background:var(--surface);color:var(--ink2);border:0;cursor:pointer}
+.themebar button[aria-pressed=true]{background:var(--accent);color:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font-body);font-variant-numeric:tabular-nums}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:20px}
+h1{font:700 30px/1.15 var(--font-head);margin:0;text-wrap:balance}
+h2{font:600 21px/1.25 var(--font-head);margin:0 0 4px;text-wrap:balance}
+h3{font:600 14px/1.3 var(--font-body);margin:0 0 8px}
+p{margin:0}
+.sub{color:var(--ink2);max-width:70ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.note{color:var(--ink2);font-size:13px;max-width:78ch}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2)}
+label b{color:var(--ink);font-weight:600;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=number],select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1;font:inherit;color:var(--ink);background:var(--bg);border:0;padding:6px 8px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.tile{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--bg)}
+.tile .k{font-size:12px;color:var(--ink2)}
+.tile .v{font:600 24px/1.2 var(--font-head);margin-top:2px}
+.tile .d{font-size:12px;color:var(--ink2);margin-top:2px}
+.tblwrap{overflow-x:auto}
+.tblwrap table.cmp{min-width:0}
+table.cmp th,table.cmp td{padding:7px 6px;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:560px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:600;color:var(--ink2);font-size:12.5px;background:var(--surface);position:sticky;top:0}
+tr.hl td{background:var(--accent-soft);font-weight:600}
+td.na{color:var(--ink2)}
+.pos{color:var(--good);font-weight:600}.neg{color:var(--bad);font-weight:600}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{fill:var(--ink2);font:12px var(--font-body)}
+.chart .lab{fill:var(--ink);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:7px 10px;border-radius:6px;font-size:12.5px;line-height:1.45;z-index:9;display:none;max-width:260px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.verdict{background:var(--accent-soft);border-left:4px solid var(--accent);padding:12px 14px;border-radius:6px}
+.verdict b{font-weight:600}
+ul.src{margin:0;padding-left:18px;font-size:13px;color:var(--ink2)}
+ul.src a{color:var(--accent)}
+.pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+
+.lcard{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline}
+.lcard b{font:600 17px var(--font-head)}
+.lcard a{color:var(--accent)}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.filters label{min-width:150px}
+th.sort{cursor:pointer;user-select:none}
+th.sort:hover{color:var(--ink)}
+th.sort[aria-sort]::after{content:" \25B2";font-size:9px}
+th.sort[aria-sort=descending]::after{content:" \25BC"}
+.btn{font:inherit;font-size:12.5px;color:var(--accent);background:transparent;border:1px solid var(--accent);border-radius:6px;padding:3px 10px;cursor:pointer}
+.btn:hover{background:var(--accent-soft)}
+.star{color:var(--s4);font-weight:700}
+#listTable th:nth-child(3),#listTable td:nth-child(3),#listTable th:nth-child(4),#listTable td:nth-child(4){text-align:left}
+#listTable th{white-space:normal}
+#listTable th:first-child,#listTable td:first-child{text-align:center;width:44px}
+.fb{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;border:1px solid var(--line,#ccc);white-space:nowrap}
+.fb-Y{background:#dff3e4;color:#14532d;border-color:#9bd3ab}.fb-L{background:#fdf1d3;color:#6b4a00;border-color:#e6cf8f}.fb-N,.fb-q{color:var(--ink2);background:transparent}
+.sc{display:inline-block;min-width:34px;padding:1px 8px;border-radius:10px;font-weight:600;color:#fff}.sc-hi{background:#2e7d4f}.sc-mid{background:#b7791f}.sc-lo{background:#a94442}
+.favbtn{font-size:20px;line-height:1;background:transparent;border:0;cursor:pointer;color:var(--ink2);padding:2px 6px}
+.favbtn[aria-pressed=true]{color:var(--s4)}
+#pdfMsg{font-size:13px;color:var(--ink2)}
+tr.sel td{background:var(--accent-soft);font-weight:600}
+@media (prefers-reduced-motion:no-preference){.tile,.card{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header style="position:relative">
+  <div class="themebar" role="group" aria-label="Colour theme"><button type="button" data-theme-set="auto">Auto</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
+  <h1>Shortlisted townhouses</h1>
+  <p class="sub" style="margin-top:8px">28 Langley townhouses under $750k, with features, walking-area connectivity and the monthly cost of each. Compare, star favourites and export them to PDF.</p>
+  <p style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn" style="text-decoration:none;display:inline-block" href="index.html">&larr; Back to the down payment planner</a><a class="btn" style="text-decoration:none;display:inline-block" href="shortlist.html">Shortlisted homes &rarr;</a></p>
+</header>
+
+<section class="card" aria-labelledby="inputs-h">
+  <h2 id="inputs-h">Mortgage assumptions for the table</h2>
+  <div class="grid">
+    <label><span>Down payment used in the table</span><select id="selDown"><option value="0">Minimum allowed</option><option value="1">10%</option><option value="2">15%</option><option value="3">20%</option><option value="4">25%</option></select></label>
+    <label><span>Amortization</span><div class="seg" role="group" aria-label="Amortization"><button type="button" data-am="25" aria-pressed="true">25 years</button><button type="button" data-am="30" aria-pressed="false">30 years</button></div></label>
+    <label><span>5-yr fixed rate, under 20% down (%)</span><input type="number" id="rateIns" step="0.05" value="4.40"></label>
+    <label><span>5-yr fixed rate, 20%+ down (%)</span><input type="number" id="rateUnins" step="0.05" value="4.75"></label>
+    <label><span>Property tax (% of price/yr)</span><input type="number" id="ptax" step="0.05" value="0.30"></label>
+    <label><span>Closing costs besides transfer tax ($)</span><input type="number" id="closeOther" step="500" value="4000"></label>
+  </div>
+  <input type="hidden" id="strata" value="450"><input type="hidden" id="tax" value="0"><input type="hidden" id="growth" value="2.0">
+</section>
+
+<section class="card" aria-labelledby="sl-h">
+  <h2 id="sl-h">Shortlist</h2>
+  <p class="note">Checked on Dec 19, 2026. I found no upcoming open house for any of these. The open house dates that did show up were all in the past, so ask Rajat or the listing agent for new ones. Monthly cost and cash to close use the assumptions above. A "~" after a strata fee means I did not find the fee and used a default.</p>
+  <div class="tblwrap"><table class="cmp" id="slTable" style="min-width:1250px"></table></div>
+  <p class="note" id="slNote"></p>
+</section>
+</div>
+<div id="tip" role="tooltip"></div>
+<script>
+// Mortgage + ETF scenario engine (Canadian rules, Dec 2026 assumptions)
+const Engine = (() => {
+  const minDown = (p) => 0.05 * Math.min(p, 500000) + 0.10 * Math.max(0, p - 500000);
+
+  // CMHC premium rate by down payment share. +0.20 for 30-yr amortization (first-time buyers).
+  const premiumRate = (downPct, amort) => {
+    let r = 0;
+    if (downPct >= 0.20) return 0;
+    if (downPct >= 0.15) r = 0.028;
+    else if (downPct >= 0.10) r = 0.031;
+    else r = 0.040;
+    return r + (amort > 25 ? 0.002 : 0);
+  };
+
+  // BC property transfer tax with first-time buyer exemption (rules from BC gov, Apr 2024 onward)
+  const pttBase = (v) => {
+    let t = 0.01 * Math.min(v, 200000);
+    if (v > 200000) t += 0.02 * (Math.min(v, 2000000) - 200000);
+    if (v > 2000000) t += 0.03 * (Math.min(v, 3000000) - 2000000);
+    if (v > 3000000) t += 0.05 * (v - 3000000);
+    return t;
+  };
+  const pttFTB = (v) => {
+    const base = pttBase(v);
+    let ex;
+    if (v <= 500000) ex = base;
+    else if (v <= 835000) ex = 8000;
+    else if (v < 860000) ex = Math.max(0, 8000 - 320 * ((v - 835000) / 1000));
+    else ex = 0;
+    return Math.max(0, base - ex);
+  };
+
+  // Canadian mortgages compound semi-annually
+  const monthlyRate = (annual) => Math.pow(1 + annual / 2, 1 / 6) - 1;
+  const payment = (loan, annual, years) => {
+    const i = monthlyRate(annual), n = years * 12;
+    return loan * i / (1 - Math.pow(1 + i, -n));
+  };
+  const balanceAfter = (loan, annual, years, months) => {
+    const i = monthlyRate(annual), n = years * 12, pmt = payment(loan, annual, years);
+    return loan * Math.pow(1 + i, months) - pmt * (Math.pow(1 + i, months) - 1) / i;
+  };
+
+  // Scenario for one price / down payment
+  function scenario(cfg, price, downPct) {
+    const down = price * downPct;
+    const baseLoan = price - down;
+    const prem = baseLoan * premiumRate(downPct, cfg.amort);
+    const loan = baseLoan + prem;
+    const rate = downPct >= 0.20 ? cfg.rateUninsured : cfg.rateInsured;
+    const pmt = payment(loan, rate, cfg.amort);
+    const totalPaid = pmt * cfg.amort * 12;
+    const interest = totalPaid - loan;
+    const ptt = pttFTB(price);
+    const closing = ptt + cfg.otherClosing;
+    const propTaxM = price * cfg.propTaxPct / 12;
+    const maintM = price * cfg.maintPct / 12;
+    const ownM = propTaxM + cfg.strata + cfg.insurance + maintM;
+    // stress test + approximate gross income needed (GDS 39%)
+    const qRate = Math.max(rate + 0.02, 0.0525);
+    const qPmt = payment(loan, qRate, cfg.amort);
+    const gds = qPmt + propTaxM + cfg.heat + 0.5 * cfg.strata;
+    const incomeNeeded = gds / 0.39 * 12;
+    return { price, downPct, down, baseLoan, prem, premRate: premiumRate(downPct, cfg.amort), loan, rate, pmt,
+      totalPaid, interest, costOfBorrowing: interest + prem, ptt, closing, cashNeeded: down + closing,
+      ownM, propTaxM, allIn: pmt + ownM, qRate, qPmt, incomeNeeded,
+      bal5: balanceAfter(loan, rate, cfg.amort, 60), bal10: balanceAfter(loan, rate, cfg.amort, 120) };
+  }
+
+  // Net financial position by year when you put `downPct` down and invest the rest of your cash
+  // (lump sum now, plus the monthly payment saved versus the minimum-down case).
+  // Returns array of {year, balance, portfolio, equity, netWorth} for years 0..horizon
+  function track(cfg, price, downPct, budgetPmt, cash, etfReturn, years) {
+    const s = scenario(cfg, price, downPct);
+    const iM = monthlyRate(s.rate);
+    const eff = etfReturn * (1 - cfg.taxDrag);
+    const rM = Math.pow(1 + eff, 1 / 12) - 1;
+    let bal = s.loan, port = Math.max(0, cash - s.down);
+    const out = [];
+    const push = (y) => {
+      const home = price * Math.pow(1 + cfg.homeGrowth, y);
+      out.push({ year: y, balance: bal, portfolio: port, home, netWorth: home - bal + port });
+    };
+    push(0);
+    for (let m = 1; m <= years * 12; m++) {
+      const interestM = bal * iM;
+      bal = Math.max(0, bal + interestM - Math.min(s.pmt, bal + interestM));
+      port = port * (1 + rM) + Math.max(0, budgetPmt - s.pmt);
+      if (m % 12 === 0) push(m / 12);
+    }
+    return { s, rows: out };
+  }
+
+  // Break-even ETF return: the return at which `lowDown` strategy ties `highDown` at the horizon
+  function breakEven(cfg, price, lowPct, highPct, years) {
+    const low = scenario(cfg, price, lowPct), cash = price * highPct;
+    const f = (r) => track(cfg, price, lowPct, low.pmt, cash, r, years).rows.at(-1).netWorth -
+                     track(cfg, price, highPct, low.pmt, cash, r, years).rows.at(-1).netWorth;
+    let lo = -0.05, hi = 0.30;
+    if (f(lo) * f(hi) > 0) return null;
+    for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; (f(lo) * f(mid) <= 0) ? hi = mid : lo = mid; }
+    return (lo + hi) / 2;
+  }
+
+
+  // Payment frequency schedule (semi-annual compounding). Accelerated = monthly payment / 2 (bi-weekly) or / 4 (weekly).
+  const FREQ = {
+    monthly: { label: "Monthly", ppy: 12, acc: false },
+    semi: { label: "Semi-monthly (twice a month)", ppy: 24, acc: false },
+    bi: { label: "Bi-weekly", ppy: 26, acc: false },
+    abi: { label: "Accelerated bi-weekly", ppy: 26, acc: true },
+    wk: { label: "Weekly", ppy: 52, acc: false },
+    awk: { label: "Accelerated weekly", ppy: 52, acc: true },
+  };
+  function schedule(loan, annual, years, key) {
+    const F = FREQ[key], ppy = F.ppy, i = Math.pow(1 + annual / 2, 2 / ppy) - 1;
+    const monthly = payment(loan, annual, years);
+    const pmt = F.acc ? monthly / (ppy === 26 ? 2 : 4) : loan * i / (1 - Math.pow(1 + i, -years * ppy));
+    let bal = loan, k = 0, interest = 0; const yearEnd = [loan];
+    while (bal > 0.005 && k < years * ppy * 2) {
+      const it = bal * i; interest += it; bal = bal + it - Math.min(pmt, bal + it); k++;
+      if (k % ppy === 0) yearEnd.push(Math.max(0, bal));
+    }
+    while (yearEnd.length <= years) yearEnd.push(0);
+    return { key, label: F.label, ppy, pmt, perYear: pmt * ppy, payments: k, yearsToPay: k / ppy, interest, yearEnd };
+  }
+
+  return { FREQ, schedule, minDown, premiumRate, pttBase, pttFTB, monthlyRate, payment, balanceAfter, scenario, track, breakEven };
+})();
+
+
+</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const money = (n) => (n < 0 ? "-$" : "$") + Math.round(Math.abs(n)).toLocaleString("en-CA");
+const moneyK = (n) => (n < 0 ? "-$" : "$") + (Math.abs(n) >= 1e6 ? (Math.abs(n) / 1e6).toFixed(2) + "M" : Math.round(Math.abs(n) / 1000) + "k");
+const pct = (n, d = 1) => (n * 100).toFixed(d) + "%";
+const signed = (n) => `<span class="${n >= 0 ? "pos" : "neg"}">${n >= 0 ? "+" : "-"}${money(Math.abs(n))}</span>`;
+let amort = 25;
+
+function cfg() {
+  return {
+    amort, rateInsured: +$("rateIns").value / 100, rateUninsured: +$("rateUnins").value / 100,
+    otherClosing: +$("closeOther").value, propTaxPct: +$("ptax").value / 100, strata: +$("strata").value,
+    insurance: 50, maintPct: 0.0025, heat: 100, taxDrag: +$("tax").value, homeGrowth: +$("growth").value / 100,
+  };
+}
+const downOptions = (price) => [Engine.minDown(price) / price, 0.10, 0.15, 0.20, 0.25];
+const dLabel = (d, i) => (i === 0 ? `Min ${pct(d)}` : pct(d, 0));
+
+
+const SL = [
+ // g: 1 Rajat, 2 Both lists, 3 Realtor shortlist, 4 Realtor maybe, 5 Not labelled
+ { g: 1, addr: "78-20760 Duncan Way", cx: "Wyndham Lane, Langley City", st: "Active", price: 749000, bd: 3, ba: 3, sf: 1614, strata: 420, built: 2004, park: "Single garage, open parking, guest", note: "Another source shows strata of $352. Confirm the fee.", oh: "None scheduled when checked", ohPast: false },
+ { g: 1, addr: "70-20350 68 Ave", cx: "Sunridge, Willoughby Heights", st: "No current listing found", price: null, bd: 3, ba: 3, sf: 1649, strata: 248, built: 2005, park: "?", note: "I only found a 2020 listing for this unit, so the specs and strata are old. Ask Rajat for the current listing.", oh: "?", ohPast: false },
+ { g: 1, addr: "96-20498 82 Ave", cx: "Gabriola Park, Willoughby Heights", st: "No current listing found", price: null, bd: 3, ba: 3, sf: 1414, strata: 191, built: 2018, park: "?", note: "I only found a 2021 listing for this unit, so the specs and strata are old. Ask Rajat for the current listing.", oh: "?", ohPast: false },
+ { g: 2, addr: "27-19752 55A Ave", cx: "Marquee, Langley City", st: "Active", price: 724900, bd: 3, ba: 3, sf: 1514, strata: 471, built: null, park: "2 parking", note: "Asked $729,900 in July, then $724,900. One source shows strata of $454. Appears on both lists.", oh: "None found", ohPast: false },
+ { g: 3, addr: "6-6651 203 St", cx: "Sunscape, Willoughby Heights", st: "Active", price: 700000, bd: 3, ba: 2.5, sf: 1343, strata: null, built: 2003, park: "2-car garage", note: "Size shows as 1,309 sq ft on one record.", oh: "Last seen Sat Oct 17, 2:00 to 4:00 pm", ohPast: true },
+ { g: 3, addr: "5-6450 199 St", cx: "Logan's Landing, Willoughby Heights", st: "Active", price: 719000, bd: 3, ba: 3, sf: 1307, strata: null, built: 2002, park: "Underground, tandem", note: "Corner unit, walking distance to Willowbrook Mall.", oh: "Last seen Sun Dec 6, 2:00 to 4:00 pm", ohPast: true },
+ { g: 4, addr: "60-8438 207A St", cx: "York by Mosaic, Willoughby Heights", st: "Address not matched", price: null, bd: null, ba: null, sf: null, strata: null, built: null, park: "?", note: "I found no unit 60 at 8438. There is a 60-8476 207A St in the same complex (2 bd, asked $727,500 in Nov 2025, since sold). Check the address with the realtor.", oh: "?", ohPast: false },
+ { g: 4, addr: "3-6651 203 St", cx: "Sunscape, Willoughby Heights", st: "No current listing found", price: null, bd: null, ba: null, sf: null, strata: null, built: null, park: "?", note: "I found listings for units 6, 10, 52 and 67 in this building, not unit 3.", oh: "?", ohPast: false },
+ { g: 4, addr: "16-20771 Duncan Way", cx: "Wyndham Lane, Langley City", st: "No current listing found", price: null, bd: null, ba: null, sf: null, strata: null, built: 2004, park: "?", note: "I only found a 2022 record for this unit.", oh: "?", ohPast: false },
+ { g: 5, addr: "72-6450 199 St", cx: "Logan's Landing, Willoughby Heights", st: "Active", price: 745000, bd: 3, ba: 4, sf: 1818, strata: null, built: 2002, park: "?", note: "Largest home on the list by floor area.", oh: "Last seen Sun Nov 15, 1:00 to 3:00 pm", ohPast: true },
+ { g: 5, addr: "51-4967 220 St", cx: "Winchester, Murrayville", st: "Active", price: 749900, bd: 3, ba: 3, sf: 1337, strata: 382, built: 2014, park: "3 parking", note: "Asked $799,900 in July, then $769,900, then $749,900. Murrayville is further from the Langley City shops and SkyTrain.", oh: "Last seen Sun Nov 8, 1:00 to 3:00 pm", ohPast: true },
+];
+const GN = { 1: "Rajat", 2: "Rajat + realtor", 3: "Realtor", 4: "Realtor, maybe", 5: "Not labelled" };
+
+function slCalc(r) {
+  if (r.price == null) return null;
+  const c = cfg(); c.strata = r.strata != null ? r.strata : 450;
+  return Engine.scenario(c, r.price, downOptions(r.price)[+$("selDown").value || 0]);
+}
+const q = (r) => encodeURIComponent(r.addr + " Langley BC townhouse for sale");
+function renderSL() {
+  const h = ["Group", "Address", "Status", "Asking price", "Bd / Ba", "Sq ft", "Strata", "Built", "Parking", "All-in / mo", "Cash to close", "Open house", "Notes", ""];
+  let html = "<thead><tr>" + h.map((x) => `<th>${x}</th>`).join("") + "</tr></thead><tbody>";
+  SL.forEach((r) => {
+    const s = slCalc(r), ok = r.st === "Active";
+    const dash = '<span class="fb fb-q">?</span>';
+    html += `<tr><td style="text-align:left">${GN[r.g]}</td>`
+      + `<td style="text-align:left"><b>${r.addr}</b><br><span style="color:var(--ink2);font-size:12px">${r.cx}</span></td>`
+      + `<td><span class="fb ${ok ? "fb-Y" : "fb-L"}">${r.st}</span></td>`
+      + `<td>${r.price == null ? dash : money(r.price)}</td>`
+      + `<td>${r.bd == null ? dash : r.bd + " / " + r.ba}</td><td>${r.sf == null ? dash : r.sf.toLocaleString("en-CA")}</td>`
+      + `<td>${r.strata == null ? (r.price == null ? dash : "~$450") : money(r.strata)}</td><td>${r.built || dash}</td>`
+      + `<td style="text-align:left">${r.park}</td>`
+      + `<td>${s ? money(s.allIn) : dash}</td><td>${s ? money(s.cashNeeded) : dash}</td>`
+      + `<td style="text-align:left">${r.oh === "?" ? dash : r.oh}${r.ohPast ? '<br><span style="color:var(--bad);font-size:12px">Date has passed</span>' : ""}</td>`
+      + `<td style="text-align:left;min-width:220px">${r.note}</td>`
+      + `<td style="white-space:nowrap"><a class="btn" style="text-decoration:none;display:inline-block" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q(r)}">Find online</a>`
+      + (r.price == null ? "" : ` <a class="btn" style="text-decoration:none;display:inline-block" href="index.html?price=${r.price}&strata=${r.strata == null ? "" : r.strata}&from=${encodeURIComponent(r.addr)}">Open in planner</a>`)
+      + "</td></tr>";
+  });
+  $("slTable").innerHTML = html + "</tbody>";
+}
+document.querySelectorAll("[data-am]").forEach((b) => b.addEventListener("click", () => {
+  amort = +b.dataset.am; document.querySelectorAll("[data-am]").forEach((x) => x.setAttribute("aria-pressed", x === b)); renderSL();
+}));
+document.querySelectorAll("input,select").forEach((el) => el.addEventListener("input", renderSL));
+renderSL();
+
+// ---------- theme toggle ----------
+(function () {
+  let mode = "auto";
+  try { mode = localStorage.getItem("lng-theme") || "auto"; } catch (e) {}
+  const apply = () => {
+    if (mode === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", mode);
+    document.querySelectorAll("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === mode)));
+  };
+  document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => { mode = b.dataset.themeSet; try { localStorage.setItem("lng-theme", mode); } catch (e) {} apply(); }));
+  apply();
+})();
+</script>
+</body>
+</html>
