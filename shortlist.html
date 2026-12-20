@@ -134,7 +134,10 @@ tr.sel td{background:var(--accent-soft);font-weight:600}
   <h2 id="sl-h">Shortlist</h2>
   <p class="note">Checked on Dec 20, 2026. Open houses show the date only, or Not found when I could not find an upcoming one. Monthly cost and cash to close use the assumptions above. A "~" after a strata fee means I did not find the fee and used a default.</p>
   <p style="margin:0 0 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="pdfBtn" hidden>Export shortlist as PDF</button><span id="pdfMsg" role="status" style="font-size:13px;color:var(--ink2)"></span></p>
-  <div class="tblwrap"><table class="cmp" id="slTable" style="min-width:1550px"></table></div>
+  <div class="tblwrap"><table class="cmp" id="slTable" style="min-width:1650px"></table></div>
+  <h3 style="margin:22px 0 6px">Overall score</h3>
+  <p class="note">A 0 to 100 score for how good each home looks on paper, using the weights in brackets. Monthly cost: full marks at $4,200 a month or less, none at $5,000 or more. Price per sq ft: full at $420 or less, none at $600 or more. Size: full at 1,700 sq ft, none at 1,200. Age: full if built 2018 or later, none if 1995 or earlier. Features: garage, backyard and flex room, counting Likely as 60% and unknown as 30%. Bedrooms: full for 3 or more, 40% for 2. Missing data counts as half marks. It does not judge condition, light, noise or neighbours, so use it to compare, not to decide.</p>
+  <div class="tblwrap"><table class="cmp" id="slScore" style="min-width:900px"></table></div>
   <p class="note" id="slNote">Connectivity score (0 to 100) uses straight-line distance to the nearest grocery store, pharmacy, bus stop and the Langley Centre exchange (standing in for the future SkyTrain station). Locations are approximate, and for 70-20350 68 Ave, 5-6450 and 72-6450 199 St, 60-8438 207A St and 51-4967 220 St I estimated the spot, so treat those scores as rough. Yes means confirmed for this unit, Likely means seen in the same complex, Not found means nothing I saw mentions it.</p>
 </section>
 </div>
@@ -351,15 +354,41 @@ function featCellsSL(l) {
   const sc = l.score == null ? '<td><span class="fb fb-q">?</span></td>' : `<td><span class="sc ${l.score >= 70 ? "sc-hi" : l.score >= 45 ? "sc-mid" : "sc-lo"}">${l.score}</span></td>`;
   return sc + b(l.flex) + b(l.garage) + b(l.yard) + b(l.roof) + `<td>${fmtD(l.dG)}</td><td>${fmtD(l.dP)}</td><td>${fmtD(l.dB)}</td><td>${fmtD(l.dS)}</td>`;
 }
+
+const FV = { Y: 1, L: 0.6, N: 0, "?": 0.3 };
+const PARTS = [["cost", "Monthly cost", 25], ["psf", "Price per sq ft", 15], ["conn", "Connectivity", 20], ["size", "Size", 10], ["age", "Age", 10], ["feat", "Features", 10], ["beds", "Bedrooms", 10]];
+function slScore(r, s) {
+  const f = (FV[r.garage] * 5 + FV[r.yard] * 3 + FV[r.flex] * 2) / 10;
+  const frac = {
+    cost: s ? lin(s.allIn, 4200, 5000) : 0.5,
+    psf: r.price && r.sf ? lin(r.price / r.sf, 420, 600) : 0.5,
+    conn: r.score == null ? 0.5 : r.score / 100,
+    size: r.sf ? lin(r.sf, 1700, 1200) : 0.5,
+    age: r.built ? lin(r.built, 2018, 1995) : 0.5,
+    feat: f,
+    beds: r.bd == null ? 0.5 : r.bd >= 3 ? 1 : 0.4,
+  };
+  const pts = {}; let total = 0;
+  PARTS.forEach(([k, , w]) => { pts[k] = frac[k] * w; total += pts[k]; });
+  return { total: Math.round(total), pts };
+}
+function slScores() {
+  const all = SL.map((r) => ({ r, sc: slScore(r, slCalc(r)) }));
+  const order = [...all].sort((a, b) => b.sc.total - a.sc.total);
+  all.forEach((x) => { x.rank = order.indexOf(x) + 1; });
+  return all;
+}
 const q = (r) => encodeURIComponent(r.addr + " Langley BC townhouse for sale");
 function renderSL() {
-  const h = ["Group", "Address", "Status", "Asking price", "Bd / Ba", "Sq ft", "Strata", "Built", "Parking", "Connect- ivity score", "Flex room", "Garage", "Back- yard", "Roof patio", "Grocery", "Pharmacy", "Bus stop", "Sky- Train", "All-in / mo", "Cash to close", "Open house", ""];
+  const h = ["Group", "Address", "Overall score", "Status", "Asking price", "Bd / Ba", "Sq ft", "Strata", "Built", "Parking", "Connect- ivity score", "Flex room", "Garage", "Back- yard", "Roof patio", "Grocery", "Pharmacy", "Bus stop", "Sky- Train", "All-in / mo", "Cash to close", "Open house", ""];
   let html = "<thead><tr>" + h.map((x) => `<th>${x}</th>`).join("") + "</tr></thead><tbody>";
-  SL.forEach((r) => {
+  const SC = slScores();
+  SL.forEach((r, i) => {
     const s = slCalc(r), ok = r.st === "Active";
     const dash = '<span class="fb fb-q">?</span>';
     html += `<tr><td style="text-align:left">${GN[r.g]}</td>`
       + `<td style="text-align:left"><b>${r.addr}</b><br><span style="color:var(--ink2);font-size:12px">${r.cx}</span></td>`
+      + `<td><span class="sc ${SC[i].sc.total >= 70 ? "sc-hi" : SC[i].sc.total >= 55 ? "sc-mid" : "sc-lo"}" title="Rank ${SC[i].rank} of ${SL.length}">${SC[i].sc.total}</span><br><span style="color:var(--ink2);font-size:12px">#${SC[i].rank}</span></td>`
       + `<td><span class="fb ${ok ? "fb-Y" : "fb-L"}">${r.st}</span></td>`
       + `<td>${r.price == null ? dash : money(r.price)}</td>`
       + `<td>${r.bd == null ? dash : r.bd + " / " + r.ba}</td><td>${r.sf == null ? dash : r.sf.toLocaleString("en-CA")}</td>`
@@ -373,6 +402,9 @@ function renderSL() {
       + "</td></tr>";
   });
   $("slTable").innerHTML = html + "</tbody>";
+  const ord = [...SC].sort((a, b) => a.rank - b.rank);
+  $("slScore").innerHTML = "<thead><tr><th>Rank</th><th>Address</th><th>Overall</th>" + PARTS.map(([, l, w]) => `<th>${l} (${w})</th>`).join("") + "</tr></thead><tbody>"
+    + ord.map((x) => `<tr><td>${x.rank}</td><td style="text-align:left"><b>${x.r.addr}</b></td><td><b>${x.sc.total}</b></td>` + PARTS.map(([k]) => `<td>${x.sc.pts[k].toFixed(1)}</td>`).join("") + "</tr>").join("") + "</tbody>";
 }
 document.querySelectorAll("[data-am]").forEach((b) => b.addEventListener("click", () => {
   amort = +b.dataset.am; document.querySelectorAll("[data-am]").forEach((x) => x.setAttribute("aria-pressed", x === b)); renderSL();
@@ -425,6 +457,14 @@ function shortlistPdf() {
     need(16);
     const v = [r.addr, GN[r.g], r.st === "Active" ? "Active" : "?", P(r), r.bd == null ? "?" : r.bd + "/" + (r.ba == null ? "?" : r.ba), r.sf == null ? "?" : r.sf.toLocaleString("en-CA"), r.strata == null ? (r.price == null ? "?" : "~$450") : money(r.strata), r.built ? String(r.built) : "?", s ? money(s.allIn) : "?", s ? money(s.cashNeeded) : "?", r.oh === "?" ? "?" : r.oh.replace("Sun ", "").replace(":00", "").replace(" to ", "-")];
     t1.forEach(([x], i) => text(x, 8.5, v[i])); y -= 15;
+  });
+  y -= 14;
+  const tS = [[36, "Address"], [175, "Rank"], [210, "Overall"], [260, "Cost (25)"], [315, "$/sq ft (15)"], [380, "Connect (20)"], [450, "Size (10)"], [510, "Age (10)"], [565, "Features (10)"], [640, "Beds (10)"]];
+  head(tS, "Overall score (0 to 100)");
+  slScores().sort((a, b) => a.rank - b.rank).forEach((x) => {
+    need(16);
+    const v = [x.r.addr, "#" + x.rank, String(x.sc.total), ...["cost", "psf", "conn", "size", "age", "feat", "beds"].map((k) => x.sc.pts[k].toFixed(1))];
+    tS.forEach(([xx], i) => text(xx, 9, v[i])); y -= 15;
   });
   y -= 14;
   const t2 = [[36, "Address"], [200, "Mortgage"], [270, "CMHC premium"], [350, "Monthly payment"], [440, "Interest + premium"], [545, "Balance at 5 yrs"], [640, "Income to qualify"]];
