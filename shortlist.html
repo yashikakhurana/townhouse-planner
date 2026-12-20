@@ -291,7 +291,7 @@ const dLabel = (d, i) => (i === 0 ? `Min ${pct(d)}` : pct(d, 0));
 
 
 const SL = [
- // g: 1 Rajat, 2 Both lists, 3 Realtor shortlist, 4 Realtor maybe, 5 Not labelled
+ // g: 1 Rajat, 2 Both lists, 3 Realtor shortlist, 4 Realtor maybe, removed
  { g: 1, addr: "78-20760 Duncan Way", cx: "Wyndham Lane, Langley City", st: "Active", price: 749000, bd: 3, ba: 3, sf: 1614, strata: 420, built: 2004, park: "Single garage, open parking, guest", note: "Another source shows strata of $352. Confirm the fee.", oh: "None scheduled when checked", ohPast: false },
  { g: 1, addr: "70-20350 68 Ave", cx: "Sunridge, Willoughby Heights", st: "Active", price: 838800, bd: 3, ba: 2.5, sf: 1504, strata: 368, built: 2005, park: "Garage, 2 spaces", note: "From the realtor.ca page you sent (MLS R3165754). That copy is from Oct 2, so the price is likely out of date. It is over your $800k top budget.", oh: "Oct 4, 1:00 to 3:00 pm", ohPast: true },
  { g: 1, addr: "96-20498 82 Ave", cx: "Gabriola Park, Willoughby Heights", st: "Active", price: 759900, bd: 3, ba: 2.5, sf: 1441, strata: 213, built: 2018, park: "Garage, 2 spaces", note: "From the realtor.ca page you sent (MLS R3181614, 1NE Collective Realty). About 8 years old, 44 days on the market.", oh: "Sun Dec 20, 2:00 to 4:00 pm", ohPast: false },
@@ -301,10 +301,10 @@ const SL = [
  { g: 4, addr: "60-8438 207A St", cx: "York by Mosaic, Willoughby Heights", st: "Active", price: 734900, bd: 2, ba: 3, sf: 1264, strata: null, built: null, park: "?", note: "Found on realtor.ca. I earlier wrongly said this address did not exist. Only 2 bedrooms.", oh: "None found", ohPast: false },
  { g: 4, addr: "3-6651 203 St", cx: "Sunscape, Willoughby Heights", st: "Active", price: 719900, bd: 3, ba: null, sf: 1525, strata: null, built: null, park: "?", note: "realtor.ca (MLS R3185019, Royal LePage Wolstencroft). It was on realtor.ca's Township of Langley open houses list, but I could not read the date. Bathrooms not shown.", oh: "Listed as having an open house, date not confirmed", ohPast: false },
  { g: 4, addr: "16-20771 Duncan Way", cx: "Wyndham Lane, Langley City", st: "Active", price: 679900, bd: 3, ba: 3, sf: 1757, strata: null, built: 2004, park: "?", note: "From a realtor.ca search result (MLS R3174936, Century 21 Coastal). The same MLS number also appeared for a different address, so check this one.", oh: "None found", ohPast: false },
- { g: 5, addr: "72-6450 199 St", cx: "Logan's Landing, Willoughby Heights", st: "Active", price: 745000, bd: 3, ba: 4, sf: 1818, strata: null, built: 2002, park: "?", note: "Largest home on the list by floor area.", oh: "Last seen Sun Nov 15, 1:00 to 3:00 pm", ohPast: true },
- { g: 5, addr: "51-4967 220 St", cx: "Winchester, Murrayville", st: "Active", price: 749900, bd: 3, ba: 3, sf: 1337, strata: 382, built: 2014, park: "3 parking", note: "Asked $799,900 in July, then $769,900, then $749,900. Murrayville is further from the Langley City shops and SkyTrain.", oh: "Last seen Sun Nov 8, 1:00 to 3:00 pm", ohPast: true },
+ { g: 4, addr: "72-6450 199 St", cx: "Logan's Landing, Willoughby Heights", st: "Active", price: 745000, bd: 3, ba: 4, sf: 1818, strata: null, built: 2002, park: "?", note: "Largest home on the list by floor area.", oh: "Last seen Sun Nov 15, 1:00 to 3:00 pm", ohPast: true },
+ { g: 4, addr: "51-4967 220 St", cx: "Winchester, Murrayville", st: "Active", price: 749900, bd: 3, ba: 3, sf: 1337, strata: 382, built: 2014, park: "3 parking", note: "Asked $799,900 in July, then $769,900, then $749,900. Murrayville is further from the Langley City shops and SkyTrain.", oh: "Last seen Sun Nov 8, 1:00 to 3:00 pm", ohPast: true },
 ];
-const GN = { 1: "Rajat", 2: "Rajat + realtor", 3: "Realtor", 4: "Realtor, maybe", 5: "Not labelled" };
+const GN = { 1: "Rajat", 2: "Rajat + realtor", 3: "Realtor", 4: "Realtor, maybe" };
 
 function slCalc(r) {
   if (r.price == null) return null;
