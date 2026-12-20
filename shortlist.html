@@ -133,6 +133,7 @@ tr.sel td{background:var(--accent-soft);font-weight:600}
 <section class="card" aria-labelledby="sl-h">
   <h2 id="sl-h">Shortlist</h2>
   <p class="note">Checked on Dec 20, 2026. Open houses show the date only, or Not found when I could not find an upcoming one. Monthly cost and cash to close use the assumptions above. A "~" after a strata fee means I did not find the fee and used a default.</p>
+  <p style="margin:0 0 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="pdfBtn" hidden>Export shortlist as PDF</button><span id="pdfMsg" role="status" style="font-size:13px;color:var(--ink2)"></span></p>
   <div class="tblwrap"><table class="cmp" id="slTable" style="min-width:1550px"></table></div>
   <p class="note" id="slNote">Connectivity score (0 to 100) uses straight-line distance to the nearest grocery store, pharmacy, bus stop and the Langley Centre exchange (standing in for the future SkyTrain station). Locations are approximate, and for 70-20350 68 Ave, 5-6450 and 72-6450 199 St, 60-8438 207A St and 51-4967 220 St I estimated the spot, so treat those scores as rough. Yes means confirmed for this unit, Likely means seen in the same complex, Not found means nothing I saw mentions it.</p>
 </section>
@@ -378,6 +379,93 @@ document.querySelectorAll("[data-am]").forEach((b) => b.addEventListener("click"
 }));
 document.querySelectorAll("input,select").forEach((el) => el.addEventListener("input", renderSL));
 renderSL();
+// Minimal PDF writer: Helvetica text and rules, landscape letter, ASCII only
+function makePdf(pages) {
+  const esc = (s) => String(s).replace(/[^\x20-\x7e]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  const objs = [];
+  const add = (s) => { objs.push(s); return objs.length; };
+  add("<< /Type /Catalog /Pages 2 0 R >>");
+  add("PAGES");
+  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+  const kids = [];
+  pages.forEach((items) => {
+    let c = "";
+    items.forEach((it) => {
+      if (it.line) c += `0.75 G 0.5 w ${it.line[0]} ${it.line[1]} m ${it.line[2]} ${it.line[3]} l S\n`;
+      else c += `BT /${it.bold ? "F2" : "F1"} ${it.size || 9} Tf ${it.gray != null ? it.gray + " g" : "0 g"} ${it.x} ${it.y} Td (${esc(it.text)}) Tj ET\n`;
+    });
+    const cid = add(`<< /Length ${c.length} >>\nstream\n${c}endstream`);
+    kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${cid} 0 R >>`));
+  });
+  objs[1] = `<< /Type /Pages /Kids [${kids.map((k) => k + " 0 R").join(" ")}] /Count ${kids.length} >>`;
+  let out = "%PDF-1.4\n"; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xr = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((o) => String(o).padStart(10, "0") + " 00000 n \n").join("");
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  return new TextEncoder().encode(out);
+}
+
+function shortlistPdf() {
+  const c = cfg(), di = +$("selDown").value || 0;
+  const pages = []; let cur = [], y = 560;
+  const newPage = () => { pages.push(cur); cur = []; y = 560; };
+  const text = (x, size, s, bold, gray) => cur.push({ x, y, size, text: s, bold, gray });
+  const need = (h) => { if (y - h < 50) newPage(); };
+  text(36, 20, "Shortlisted Langley townhouses", true); y -= 18;
+  text(36, 9, `Prepared ${new Date().toISOString().slice(0, 10)}. Assumes ${di === 0 ? "the minimum down payment for each home" : [0, 10, 15, 20, 25][di] + "% down"}, ${amort}-year amortization, ${(c.rateInsured * 100).toFixed(2)}% rate under 20% down. `, false, 0.35); y -= 12;
+  text(36, 9, "Prices and open houses were checked on realtor.ca on Dec 19-20, 2026 and may change.", false, 0.35); y -= 24;
+  const head = (cols, label) => { need(60); text(36, 11, label, true); y -= 16; cols.forEach(([x, h]) => text(x, 8.5, h, true, 0.3)); y -= 5; cur.push({ line: [36, y, 756, y] }); y -= 13; };
+  const rows = SL.map((r) => ({ r, s: slCalc(r) }));
+  const P = (r) => (r.price == null ? "?" : money(r.price));
+  const t1 = [[36, "Address"], [150, "List"], [235, "Status"], [285, "Price"], [345, "Bd/Ba"], [385, "Sq ft"], [425, "Strata"], [470, "Built"], [510, "All-in/mo"], [575, "Cash to close"], [650, "Open house"]];
+  head(t1, "Side by side");
+  rows.forEach(({ r, s }) => {
+    need(16);
+    const v = [r.addr, GN[r.g], r.st === "Active" ? "Active" : "?", P(r), r.bd == null ? "?" : r.bd + "/" + (r.ba == null ? "?" : r.ba), r.sf == null ? "?" : r.sf.toLocaleString("en-CA"), r.strata == null ? (r.price == null ? "?" : "~$450") : money(r.strata), r.built ? String(r.built) : "?", s ? money(s.allIn) : "?", s ? money(s.cashNeeded) : "?", r.oh === "?" ? "?" : r.oh.replace("Sun ", "").replace(":00", "").replace(" to ", "-")];
+    t1.forEach(([x], i) => text(x, 8.5, v[i])); y -= 15;
+  });
+  y -= 14;
+  const t2 = [[36, "Address"], [200, "Mortgage"], [270, "CMHC premium"], [350, "Monthly payment"], [440, "Interest + premium"], [545, "Balance at 5 yrs"], [640, "Income to qualify"]];
+  head(t2, "Mortgage detail");
+  rows.forEach(({ r, s }) => {
+    need(16);
+    const v = [r.addr, s ? money(s.loan) : "?", s ? money(s.prem) : "?", s ? money(s.pmt) : "?", s ? money(s.costOfBorrowing) : "?", s ? money(s.bal5) : "?", s ? money(Math.round(s.incomeNeeded / 1000) * 1000) : "?"];
+    t2.forEach(([x], i) => text(x, 9, v[i])); y -= 15;
+  });
+  y -= 14;
+  const t3 = [[36, "Address"], [150, "Score"], [190, "Flex"], [245, "Garage"], [305, "Backyard"], [365, "Roof patio"], [430, "Grocery"], [490, "Pharmacy"], [555, "Bus stop"], [620, "SkyTrain (future)"]];
+  head(t3, "Features and connectivity");
+  rows.forEach(({ r }) => {
+    need(16);
+    const v = [r.addr, r.score == null ? "?" : String(r.score), FLAB[r.flex], FLAB[r.garage], FLAB[r.yard], FLAB[r.roof], fmtD(r.dG), fmtD(r.dP), fmtD(r.dB), fmtD(r.dS)];
+    t3.forEach(([x], i) => text(x, 9, v[i])); y -= 15;
+  });
+  y -= 14; need(90);
+  ["Not found in Open house means no upcoming open house was found. The 55A Ave open house may be canceled, so confirm with the agent.",
+   "Features: Yes = confirmed for that unit. Likely = seen in the same complex. Not found = not mentioned. ? = not assessed. Some locations are estimated, so those scores are rough.",
+   "Score (0-100): grocery 30, pharmacy 20, bus stop 25, SkyTrain 25 points, scaled by straight-line distance. SkyTrain is the Langley Centre exchange, a stand-in for the future station.",
+   "All-in monthly = mortgage payment plus property tax, strata, insurance and upkeep. A ~ strata fee is a default. Cash to close = down payment, transfer tax and $" + c.otherClosing.toLocaleString("en-CA") + " of other costs.",
+   "Income to qualify uses the stress test and a 39% housing ratio with no other debts. Not financial advice."].forEach((s) => { text(36, 8.5, s, false, 0.35); y -= 12; });
+  pages.push(cur);
+  return makePdf(pages);
+}
+let dl = null;
+(async () => { try { if (typeof claude !== "undefined" && claude.use) dl = await claude.use("downloads"); } catch (e) { dl = null; } $("pdfBtn").hidden = false; })();
+$("pdfBtn").addEventListener("click", async () => {
+  const msg = $("pdfMsg");
+  try {
+    const bytes = shortlistPdf();
+    if (dl) await dl.save({ filename: "Shortlisted townhouses.pdf", data: bytes });
+    else {
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      const a = document.createElement("a"); a.href = url; a.download = "Shortlisted townhouses.pdf"; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+    msg.textContent = "Saved the shortlist to PDF.";
+  } catch (e) { msg.textContent = e && e.code === "declined" ? "Save cancelled." : "Could not save the PDF. Try again or open the page in a browser."; }
+});
 
 // ---------- theme toggle ----------
 (function () {
