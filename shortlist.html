@@ -307,18 +307,31 @@ const SL = [
  { g: 4, addr: "16-20771 Duncan Way", cx: "Wyndham Lane, Langley City", st: "Active", price: 738500, bd: 3, ba: 3, sf: 1757, strata: 445, built: 2004, park: "?", note: "Price $738,500 from your realtor.ca view. Strata fee confirmed. Specs (3 bd, 1,757 sq ft) are from an earlier search result, so check them.", oh: "Not found", ohPast: false },
  { g: 4, addr: "72-6450 199 St", cx: "Logan's Landing, Willoughby Heights", st: "Active", price: 745000, bd: 3, ba: 4, sf: 1818, strata: null, built: 2002, park: "?", note: "realtor.ca shows $745,000 (MLS R3170960). The same MLS number showed $809,500 on another realtor.ca page, so it looks like a price drop. Largest home on the list by floor area.", oh: "Not found", ohPast: false },
  { g: 4, addr: "51-4967 220 St", cx: "Winchester, Murrayville", st: "Active", price: 749900, bd: 3, ba: 3, sf: 1337, strata: 381, built: 2014, park: "3 parking", note: "Strata $381.68 confirmed from realtor.ca. Price is not yet rechecked. Asked $799,900 in July, then $769,900, then $749,900. Murrayville is further from the Langley City shops and SkyTrain.", oh: "Not found", ohPast: false },
+
+ { g: 6, addr: "107-5330 198 St", cx: "Langley City", st: "Active", price: 699900, bd: 3, ba: 3, sf: 1364, strata: 513, built: 2024, park: "Garage", note: "", oh: "Not found", ohPast: false },
+ { g: 6, addr: "32-20738 84 Ave", cx: "Willoughby Heights", st: "Active", price: 725000, bd: 3, ba: 3, sf: 1418, strata: null, built: null, park: "?", note: "", oh: "Not found", ohPast: false },
+ { g: 6, addr: "51-20860 76 Ave", cx: "Willoughby Heights", st: "Active", price: 768000, bd: 3, ba: 3, sf: 1421, strata: null, built: null, park: "?", note: "", oh: "Not found", ohPast: false },
+ { g: 6, addr: "39-7918 204B St", cx: "Willoughby Heights", st: "Active", price: 749900, bd: 2, ba: 3, sf: 1271, strata: 217, built: 2026, park: "?", note: "", oh: "Not found", ohPast: false },
+ { g: 6, addr: "4-19752 55A Ave", cx: "Langley City", st: "No current listing found", price: null, bd: null, ba: null, sf: null, strata: null, built: null, park: "?", note: "", oh: "Not found", ohPast: false },
+ { g: 6, addr: "222-5430 201 St", cx: "Langley City", st: "No current listing found", price: null, bd: 2, ba: null, sf: null, strata: null, built: null, park: "?", note: "", oh: "Not found", ohPast: false },
+ { g: 6, addr: "50-20857 77A Ave", cx: "Willoughby Heights", st: "No current listing found", price: null, bd: null, ba: null, sf: null, strata: null, built: null, park: "?", note: "", oh: "Not found", ohPast: false },
+ { g: 6, addr: "9-8039 197 St", cx: "Willoughby Heights", st: "No current listing found", price: null, bd: 3, ba: null, sf: null, strata: null, built: null, park: "?", note: "", oh: "Not found", ohPast: false },
 ];
-const GN = { 1: "Rajat", 2: "Rajat + realtor", 3: "Realtor", 4: "Realtor, maybe" };
+const GN = { 1: "Rajat", 2: "Rajat + realtor", 3: "Realtor", 4: "Realtor, maybe", 6: "Added Dec 23" };
 
 // Feature flags: Y confirmed for this unit, L likely (seen in this complex), N not found, ? not assessed. Locations are approximate.
 const SLF = {
+  "107-5330 198 St": { flex: "N", garage: "Y", yard: "N", roof: "N", ll: [49.1015, -122.6665] },
+  "32-20738 84 Ave": { flex: "N", garage: "L", yard: "L", roof: "N", ll: [49.15427, -122.647] },
+  "51-20860 76 Ave": { flex: "N", garage: "L", yard: "L", roof: "N", ll: [49.1405, -122.6475] },
+  "39-7918 204B St": { flex: "Y", garage: "?", yard: "?", roof: "?", ll: [49.1505, -122.6525] },
   "78-20760 Duncan Way": { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.10699, -122.64956] },
   "70-20350 68 Ave": { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.1275, -122.6585] },
   "96-20498 82 Ave": { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.14836, -122.65489] },
   "27-19752 55A Ave": { flex: "N", garage: "L", yard: "N", roof: "N", ll: [49.10307, -122.67569] },
   "6-6651 203 St": { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.12363, -122.6607] },
   "5-6450 199 St": { flex: "N", garage: "Y", yard: "L", roof: "N", ll: [49.1195, -122.67] },
-  "60-8438 207A St": { flex: "N", garage: "?", yard: "?", roof: "?", ll: [49.1558, -122.6485] },
+  "60-8438 207A St": { flex: "Y", garage: "?", yard: "?", roof: "?", ll: [49.1558, -122.6485] },
   "3-6651 203 St": { flex: "N", garage: "L", yard: "L", roof: "N", ll: [49.12363, -122.6607] },
   "16-20771 Duncan Way": { flex: "N", garage: "L", yard: "L", roof: "N", ll: [49.10699, -122.64956] },
   "72-6450 199 St": { flex: "?", garage: "L", yard: "L", roof: "N", ll: [49.1195, -122.67] },
@@ -358,6 +371,7 @@ function featCellsSL(l) {
 const FV = { Y: 1, L: 0.6, N: 0, "?": 0.3 };
 const PARTS = [["cost", "Monthly cost", 25], ["psf", "Price per sq ft", 15], ["conn", "Connectivity", 20], ["size", "Size", 10], ["age", "Age", 10], ["feat", "Features", 10], ["beds", "Bedrooms", 10]];
 function slScore(r, s) {
+  if (r.price == null) return { total: null, pts: {} };
   const f = (FV[r.garage] * 5 + FV[r.yard] * 3 + FV[r.flex] * 2) / 10;
   const frac = {
     cost: s ? lin(s.allIn, 4200, 5000) : 0.5,
@@ -374,8 +388,8 @@ function slScore(r, s) {
 }
 function slScores() {
   const all = SL.map((r) => ({ r, sc: slScore(r, slCalc(r)) }));
-  const order = [...all].sort((a, b) => b.sc.total - a.sc.total);
-  all.forEach((x) => { x.rank = order.indexOf(x) + 1; });
+  const order = all.filter((x) => x.sc.total != null).sort((a, b) => b.sc.total - a.sc.total);
+  all.forEach((x) => { x.rank = x.sc.total == null ? null : order.indexOf(x) + 1; });
   return all;
 }
 const q = (r) => encodeURIComponent(r.addr + " Langley BC townhouse for sale");
@@ -388,7 +402,7 @@ function renderSL() {
     const dash = '<span class="fb fb-q">?</span>';
     html += `<tr><td style="text-align:left">${GN[r.g]}</td>`
       + `<td style="text-align:left"><b>${r.addr}</b><br><span style="color:var(--ink2);font-size:12px">${r.cx}</span></td>`
-      + `<td><span class="sc ${SC[i].sc.total >= 70 ? "sc-hi" : SC[i].sc.total >= 55 ? "sc-mid" : "sc-lo"}" title="Rank ${SC[i].rank} of ${SL.length}">${SC[i].sc.total}</span><br><span style="color:var(--ink2);font-size:12px">#${SC[i].rank}</span></td>`
+      + (SC[i].sc.total == null ? `<td><span class="fb fb-q">?</span></td>` : `<td><span class="sc ${SC[i].sc.total >= 70 ? "sc-hi" : SC[i].sc.total >= 55 ? "sc-mid" : "sc-lo"}" title="Rank ${SC[i].rank} of ${SC.filter((z) => z.rank).length}">${SC[i].sc.total}</span><br><span style="color:var(--ink2);font-size:12px">#${SC[i].rank}</span></td>`)
       + `<td><span class="fb ${ok ? "fb-Y" : "fb-L"}">${r.st}</span></td>`
       + `<td>${r.price == null ? dash : money(r.price)}</td>`
       + `<td>${r.bd == null ? dash : r.bd + " / " + r.ba}</td><td>${r.sf == null ? dash : r.sf.toLocaleString("en-CA")}</td>`
@@ -402,7 +416,7 @@ function renderSL() {
       + "</td></tr>";
   });
   $("slTable").innerHTML = html + "</tbody>";
-  const ord = [...SC].sort((a, b) => a.rank - b.rank);
+  const ord = SC.filter((x) => x.rank).sort((a, b) => a.rank - b.rank);
   $("slScore").innerHTML = "<thead><tr><th>Rank</th><th>Address</th><th>Overall</th>" + PARTS.map(([, l, w]) => `<th>${l} (${w})</th>`).join("") + "</tr></thead><tbody>"
     + ord.map((x) => `<tr><td>${x.rank}</td><td style="text-align:left"><b>${x.r.addr}</b></td><td><b>${x.sc.total}</b></td>` + PARTS.map(([k]) => `<td>${x.sc.pts[k].toFixed(1)}</td>`).join("") + "</tr>").join("") + "</tbody>";
 }
@@ -461,7 +475,7 @@ function shortlistPdf() {
   y -= 14;
   const tS = [[36, "Address"], [175, "Rank"], [210, "Overall"], [260, "Cost (25)"], [315, "$/sq ft (15)"], [380, "Connect (20)"], [450, "Size (10)"], [510, "Age (10)"], [565, "Features (10)"], [640, "Beds (10)"]];
   head(tS, "Overall score (0 to 100)");
-  slScores().sort((a, b) => a.rank - b.rank).forEach((x) => {
+  slScores().filter((x) => x.rank).sort((a, b) => a.rank - b.rank).forEach((x) => {
     need(16);
     const v = [x.r.addr, "#" + x.rank, String(x.sc.total), ...["cost", "psf", "conn", "size", "age", "feat", "beds"].map((k) => x.sc.pts[k].toFixed(1))];
     tS.forEach(([xx], i) => text(xx, 9, v[i])); y -= 15;
