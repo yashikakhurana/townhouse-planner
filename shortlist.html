@@ -312,15 +312,19 @@ const SL = [
  { g: 6, addr: "32-20738 84 Ave", cx: "Willoughby Heights", st: "Active", price: 725000, bd: 3, ba: 3, sf: 1418, strata: null, built: null, park: "?", note: "", oh: "Not found", ohPast: false },
  { g: 6, addr: "51-20860 76 Ave", cx: "Willoughby Heights", st: "Active", price: 768000, bd: 3, ba: 3, sf: 1421, strata: null, built: null, park: "?", note: "", oh: "Not found", ohPast: false },
  { g: 6, addr: "39-7918 204B St", cx: "Willoughby Heights", st: "Active", price: 749900, bd: 2, ba: 3, sf: 1271, strata: 217, built: 2026, park: "?", note: "", oh: "Not found", ohPast: false },
- { g: 6, addr: "4-19752 55A Ave", cx: "Langley City", st: "No current listing found", price: null, bd: null, ba: null, sf: null, strata: null, built: null, park: "?", note: "", oh: "Not found", ohPast: false },
- { g: 6, addr: "222-5430 201 St", cx: "Langley City", st: "No current listing found", price: null, bd: 2, ba: null, sf: null, strata: null, built: null, park: "?", note: "", oh: "Not found", ohPast: false },
- { g: 6, addr: "50-20857 77A Ave", cx: "Willoughby Heights", st: "No current listing found", price: null, bd: null, ba: null, sf: null, strata: null, built: null, park: "?", note: "", oh: "Not found", ohPast: false },
- { g: 6, addr: "9-8039 197 St", cx: "Willoughby Heights", st: "No current listing found", price: null, bd: 3, ba: null, sf: null, strata: null, built: null, park: "?", note: "", oh: "Not found", ohPast: false },
+ { g: 6, addr: "4-19752 55A Ave", cx: "Marquee, Langley City", st: "Active", price: 718000, bd: 3, ba: 3, sf: 1573, strata: 500, built: 2014, park: "Tandem", note: "", oh: "Not found", ohPast: false },
+ { g: 6, addr: "222-5430 201 St", cx: "Langley City (condo)", st: "Active", price: 540000, bd: 2, ba: 2, sf: 1042, strata: 407, built: 2006, park: "1 stall", note: "", oh: "Not found", ohPast: false },
+ { g: 6, addr: "50-20857 77A Ave", cx: "Wexley, Willoughby Heights", st: "Active", price: 759900, bd: 2, ba: 2.5, sf: 1406, strata: 315, built: 2018, park: "2 parking", note: "", oh: "Not found", ohPast: false },
+ { g: 6, addr: "9-8039 197 St", cx: "Fiore, Willoughby Heights (new)", st: "Active", price: 799900, bd: 3, ba: 3, sf: null, strata: 276, built: 2027, park: "?", note: "", oh: "Not found", ohPast: false },
 ];
 const GN = { 1: "Rajat", 2: "Rajat + realtor", 3: "Realtor", 4: "Realtor, maybe", 6: "Added Dec 23" };
 
 // Feature flags: Y confirmed for this unit, L likely (seen in this complex), N not found, ? not assessed. Locations are approximate.
 const SLF = {
+  "4-19752 55A Ave": { flex: "N", garage: "L", yard: "N", roof: "N", ll: [49.10307, -122.67569] },
+  "222-5430 201 St": { flex: "N", garage: "N", yard: "N", roof: "N", ll: [49.1015, -122.663] },
+  "50-20857 77A Ave": { flex: "?", garage: "L", yard: "L", roof: "Y", ll: [49.1435, -122.644] },
+  "9-8039 197 St": { flex: "N", garage: "L", yard: "N", roof: "N", ll: [49.1495, -122.668] },
   "107-5330 198 St": { flex: "N", garage: "Y", yard: "N", roof: "N", ll: [49.1015, -122.6665] },
   "32-20738 84 Ave": { flex: "N", garage: "L", yard: "L", roof: "N", ll: [49.15427, -122.647] },
   "51-20860 76 Ave": { flex: "N", garage: "L", yard: "L", roof: "N", ll: [49.1405, -122.6475] },
