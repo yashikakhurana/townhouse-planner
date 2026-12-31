@@ -93,8 +93,8 @@ input,textarea,select{padding:9px 12px;border:1px solid var(--bd);border-radius:
 </div>
 <script>
 const PRI={high:["High priority","#ffd9e0","#8a1030"],med:["Medium priority","#fff0c2","#6b4500"],low:["Low priority","#e3e2e7","#312f33"]};const PRK={high:1,med:2,low:3};
-const STAGES=[["watch","Watching","#9a98a0"],["short","Shortlisted","#764edd"],["visit","Visited","#b26100"],["offer","Offer","#455fe7"],["done","Sold or passed","#008865"]];
-let showPlaces=true,sortMode="manual",expSel=new Set(),view="board",mapStages=new Set(["short","visit","offer"]),db=null,homes=[],selId=null,dragId=null,loaded=false;
+const STAGES=[["watch","Watching","#9a98a0"],["short","Shortlisted","#764edd"],["tovisit","To visit","#2a7f9e"],["visit","Visited","#b26100"],["offer","Offer","#455fe7"],["done","Sold or passed","#008865"]];
+let showPlaces=true,sortMode="manual",expSel=new Set(),view="board",mapStages=new Set(["short","tovisit","visit","offer"]),db=null,homes=[],selId=null,dragId=null,loaded=false;
 const $=s=>document.querySelector(s);
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 const money=n=>n?"$"+Number(n).toLocaleString("en-CA"):"$–";
@@ -341,7 +341,7 @@ function drawExport(){
   const q=el("div","chips");
   const mkc=(t,fn)=>{const b=el("button","chip",t);b.onclick=()=>{fn();drawExport()};q.append(b)};
   mkc("Shortlisted",()=>expSel=new Set(homes.filter(h=>h.col==="short").map(h=>h.id)));
-  mkc("Shortlisted + visited",()=>expSel=new Set(homes.filter(h=>h.col==="short"||h.col==="visit").map(h=>h.id)));
+  mkc("Shortlisted, to visit, visited",()=>expSel=new Set(homes.filter(h=>h.col==="short"||h.col==="tovisit"||h.col==="visit").map(h=>h.id)));
   mkc("High + medium priority",()=>expSel=new Set(homes.filter(h=>h.pri==="high"||h.pri==="med").map(h=>h.id)));
   mkc("All",()=>expSel=new Set(homes.map(h=>h.id)));
   mkc("None",()=>expSel=new Set());
