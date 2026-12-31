@@ -78,13 +78,13 @@ input,textarea,select{padding:9px 12px;border:1px solid var(--bd);border-radius:
     <div class="seg" role="group" aria-label="View"><button id="vBoard" class="on">Board</button><button id="vMap">Map</button></div>
     <a href="index.html">Planner</a><a href="listings.html">Listings</a><a href="shortlist.html">Shortlist</a><a class="on" href="tracker.html">Tracker</a>
     <button class="ghost" id="sort">Sort: manual</button>
-    <button class="ghost" id="export">Export CSV</button>
+    <button class="ghost" id="export">Export PDF</button>
     <form id="linkForm" style="display:flex;gap:6px"><input id="link" type="url" placeholder="Paste a realtor.ca link" aria-label="realtor.ca link" style="min-width:200px;width:220px;padding:8px 14px;border-radius:24px"><button class="btn" type="submit">Add from link</button></form>
     <button class="ghost" id="new">Add blank</button>
   </nav>
 </header>
 <div id="msg">Drag a tile to change its stage or reorder it. Click a tile to edit it. Changes save automatically.</div>
-<div id="expBox" hidden style="position:fixed;inset:0;background:rgba(24,14,48,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-label="Export CSV" style="background:var(--card);border-radius:16px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto"><div class="row"><h2 style="margin:0;font-size:18px">Export to CSV</h2><button class="ghost" id="expClose">Close</button></div><div class="sub" style="margin:6px 0 12px">Choose which homes to include. The file is sorted by priority.</div><div id="expBody"></div><div id="expErr" class="sub" style="min-height:18px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="ghost" id="expCopy">Copy</button><button class="btn" id="expGo">Download</button></div></div></div>
+<div id="expBox" hidden style="position:fixed;inset:0;background:rgba(24,14,48,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-label="Export PDF" style="background:var(--card);border-radius:16px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto"><div class="row"><h2 style="margin:0;font-size:18px">Export to PDF</h2><button class="ghost" id="expClose">Close</button></div><div class="sub" style="margin:6px 0 12px">Choose which homes to include. The file is sorted by priority.</div><div id="expBody"></div><div id="expErr" class="sub" style="min-height:18px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn" id="expGo">Download</button></div></div></div>
 <div class="wrap">
   <div class="board" id="board"></div>
   <div id="mapView"><div class="mapbox"><svg id="svg" viewBox="0 0 900 620" role="img" aria-label="Map of homes"></svg><div class="sub" style="padding:6px 8px">Numbered dots are placed from each home's coordinates. Some are approximate, and homes in the same complex are fanned out around one spot. The dotted circle is 1 km around the SkyTrain stand-in. Pages like this cannot load street map images, so use the Google Maps button for streets.</div></div><div class="mapside"><div class="mfil" id="mfil"></div><div id="mlist" style="display:flex;flex-direction:column;gap:8px"></div></div></div>
@@ -277,10 +277,52 @@ function setView(v){view=v;$("#board").style.display=v==="board"?"":"none";$("#m
 $("#vBoard").onclick=()=>setView("board");$("#vMap").onclick=()=>setView("map");
 $("#sort").onclick=()=>{sortMode=sortMode==="manual"?"priority":"manual";$("#sort").textContent="Sort: "+sortMode;render()};
 $("#new").onclick=()=>addHome("watch");
-const csvq=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
-function csvFor(list){
-  const rows=[["Priority","Stage","Address","Area","Price","Details","Score","Visited","Open house","Tag","Link","Notes"]].concat(list.map(h=>[h.pri&&PRI[h.pri]?PRI[h.pri][0].split(" ")[0]:"",(STAGES.find(s=>s[0]===h.col)||[])[1],h.addr,h.area,h.price,h.beds,h.score,h.visited?"yes":"no",h.oh,h.tag,h.url,h.note]));
-  return "\ufeff"+rows.map(r=>r.map(csvq).join(",")).join("\r\n");
+function makePdf(pages){
+  const esc=t=>String(t).replace(/[^\x20-\x7e]/g," ").replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
+  const objs=[];const add=t=>{objs.push(t);return objs.length};
+  add("<< /Type /Catalog /Pages 2 0 R >>");add("PAGES");
+  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+  const kids=[];
+  pages.forEach(items=>{
+    let c="";
+    items.forEach(it=>{
+      if(it.line)c+=`0.75 G 0.5 w ${it.line[0]} ${it.line[1]} m ${it.line[2]} ${it.line[3]} l S\n`;
+      else c+=`BT /${it.bold?"F2":"F1"} ${it.size||9} Tf ${it.gray!=null?it.gray+" g":"0 g"} ${it.x} ${it.y} Td (${esc(it.text)}) Tj ET\n`;
+    });
+    const cid=add(`<< /Length ${c.length} >>\nstream\n${c}endstream`);
+    kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${cid} 0 R >>`));
+  });
+  objs[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+" 0 R").join(" ")}] /Count ${kids.length} >>`;
+  let out="%PDF-1.4\n";const offs=[];
+  objs.forEach((o,i)=>{offs.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+  const xr=out.length;
+  out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+offs.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("");
+  out+=`trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  return new TextEncoder().encode(out);
+}
+const asc=t=>String(t==null?"":t).replace(/\s*\u00b7\s*/g,", ").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,"-").replace(/[^\x20-\x7e]/g,"");
+const cut=(t,n)=>{t=asc(t);return t.length>n?t.slice(0,n-1)+"...":t};
+function wrap(t,n){const w=asc(t).split(/\s+/).filter(Boolean),L=[];let c="";w.forEach(x=>{if((c+" "+x).trim().length>n){if(c)L.push(c);c=x}else c=(c+" "+x).trim()});if(c)L.push(c);return L}
+function pdfFor(list){
+  const pages=[];let cur=[],y=560;
+  const newPage=()=>{pages.push(cur);cur=[];y=560};
+  const text=(x,size,t,bold,gray)=>cur.push({x,y,size,text:t,bold,gray});
+  const need=h=>{if(y-h<50){newPage();header()}};
+  const cols=[[36,"Priority"],[92,"Stage"],[160,"Address"],[290,"Price"],[345,"Details"],[505,"Score"],[540,"Visited"],[585,"Open house"],[665,"Tag"]];
+  const header=()=>{cols.forEach(([x,h])=>text(x,8.5,h,true,0.3));y-=5;cur.push({line:[36,y,756,y]});y-=13};
+  text(36,20,"Home search shortlist",true);y-=18;
+  text(36,9,"Prepared "+new Date().toISOString().slice(0,10)+". "+list.length+" homes, sorted by priority. Prices are asking prices and may have changed.",false,0.35);y-=24;
+  header();
+  list.forEach(h=>{
+    const notes=h.note?wrap(h.note,150).slice(0,3):[];
+    need(16+notes.length*11);
+    const v=[h.pri&&PRI[h.pri]?PRI[h.pri][0].split(" ")[0]:"-",(STAGES.find(s=>s[0]===h.col)||[])[1],cut(h.addr||"New listing",24),h.price?money(h.price):"?",cut(h.beds,32),h.score?String(h.score):"-",h.visited?"Yes":"No",cut(h.oh||"-",14),cut(h.tag,14)];
+    cols.forEach(([x],i)=>text(x,9,v[i]||"",i===2));y-=13;
+    notes.forEach(n=>{text(92,8,n,false,0.4);y-=11});
+    y-=5;
+  });
+  pages.push(cur);
+  return makePdf(pages);
 }
 function openExport(){
   expSel=new Set(homes.filter(h=>h.col==="short").map(h=>h.id));
@@ -303,30 +345,26 @@ function drawExport(){
     const hd=el("div","",t);hd.style.cssText="font-size:12px;font-weight:700;color:var(--mute);margin-top:6px";l.append(hd);
     hs.forEach(h=>{
       const lb=el("label");lb.style.cssText="flex-direction:row;align-items:center;gap:10px;font-weight:400;font-size:14px;border:1px solid var(--line);border-radius:12px;padding:8px 10px";
-      const c=document.createElement("input");c.type="checkbox";c.checked=expSel.has(h.id);c.style.width="auto";c.onchange=()=>{c.checked?expSel.add(h.id):expSel.delete(h.id);$("#expGo").textContent="Download "+expSel.size+" as CSV";$("#expGo").disabled=!expSel.size};
+      const c=document.createElement("input");c.type="checkbox";c.checked=expSel.has(h.id);c.style.width="auto";c.onchange=()=>{c.checked?expSel.add(h.id):expSel.delete(h.id);$("#expGo").textContent="Download "+expSel.size+" as PDF";$("#expGo").disabled=!expSel.size};
       const tx=el("span","",(h.addr||"New listing")+" · "+money(h.price)+(h.pri&&PRI[h.pri]?" · "+PRI[h.pri][0]:""));
       lb.append(c,tx);l.append(lb);
     });
   });
   box.append(l);
-  $("#expGo").textContent="Download "+expSel.size+" as CSV";$("#expGo").disabled=!expSel.size;
+  $("#expGo").textContent="Download "+expSel.size+" as PDF";$("#expGo").disabled=!expSel.size;
   $("#expErr").textContent="";
 }
 $("#export").onclick=openExport;
 $("#expClose").onclick=()=>{$("#expBox").hidden=true};
 $("#expGo").onclick=async()=>{
-  const list=homes.filter(h=>expSel.has(h.id)).sort((a,c)=>(PRK[a.pri]||9)-(PRK[c.pri]||9));
-  const data=csvFor(list);
+  const list=homes.filter(h=>expSel.has(h.id)).sort((a,c)=>(PRK[a.pri]||9)-(PRK[c.pri]||9)||(a.ord||0)-(c.ord||0));
+  const data=pdfFor(list);
   try{
     const d=(window.claude&&window.claude.use)?await window.claude.use("downloads"):null;
-    if(!d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/csv"}));a.download="home-tracker.csv";document.body.append(a);a.click();a.remove();$("#expBox").hidden=true;return}
-    await d.save({filename:"home-tracker.csv",data});
+    if(!d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/pdf"}));a.download="home-tracker.pdf";document.body.append(a);a.click();a.remove();$("#expBox").hidden=true;return}
+    await d.save({filename:"home-tracker.pdf",data});
     $("#expBox").hidden=true;
-  }catch(e){if(!(e&&e.code==="declined"))$("#expErr").textContent="Could not save the file ("+(e&&(e.code||e.message)||"error")+"). Try Copy instead."}
-};
-$("#expCopy").onclick=async()=>{
-  const list=homes.filter(h=>expSel.has(h.id)).sort((a,c)=>(PRK[a.pri]||9)-(PRK[c.pri]||9));
-  try{await navigator.clipboard.writeText(csvFor(list));$("#expErr").textContent="Copied. Paste into a spreadsheet."}catch(e){$("#expErr").textContent="Copy was blocked here."}
+  }catch(e){if(!(e&&e.code==="declined"))$("#expErr").textContent="Could not save the file ("+(e&&(e.code||e.message)||"error")+")."}
 };
 render();
 (async()=>{
