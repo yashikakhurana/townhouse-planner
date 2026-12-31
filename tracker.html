@@ -7,7 +7,7 @@
 <style>
 :root{color-scheme:light;--ink:#180e30;--mute:#5b5270;--line:#e3e2e7;--bg:#f7f6fb;--col:#efedf2;--card:#fff;--acc:#764edd;--accd:#5939a8;--soft:#f5ecff;--soft2:#3e2976;--bd:#9a98a0}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+body{margin:0;font-family:system-ui,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;display:flex;flex-direction:column}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:18px 28px;background:var(--card);border-bottom:1px solid var(--line)}
@@ -21,8 +21,8 @@ nav a.on{background:var(--soft);color:var(--soft2);font-weight:600}
 .btn:hover{background:var(--accd)}
 .ghost{border:1px solid var(--bd);background:transparent;border-radius:24px;padding:8px 14px;font-size:13px}
 .ghost:hover{background:var(--soft)}
-.wrap{display:flex;min-height:calc(100vh - 140px)}
-.board{display:flex;flex:1;gap:14px;padding:16px 28px 28px;overflow-x:auto;align-items:flex-start;min-width:0}
+.wrap{display:flex;flex:1;min-height:0}
+.board{display:flex;flex:1;gap:14px;padding:16px 28px 28px;overflow-x:auto;align-items:stretch;min-width:0}
 .col{flex:0 0 260px;display:flex;flex-direction:column;gap:10px;background:var(--col);border-radius:16px;padding:12px;min-height:300px}
 .col.over{outline:2px dashed var(--acc);outline-offset:-2px}
 .ch{display:flex;align-items:center;justify-content:space-between;padding:2px 4px}
