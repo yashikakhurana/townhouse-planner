@@ -172,6 +172,18 @@ function panel(){
   p.hidden=false;p.textContent="";
   const top=el("div","row");top.append(el("h2","", "Edit tile"));top.lastChild.style.cssText="margin:0;font-size:17px";
   const cl=el("button","ghost","Close");cl.onclick=()=>{selId=null;render();panel()};top.append(cl);p.append(top);
+  const fb=el("div");fb.style.cssText="display:flex;flex-direction:column;gap:6px;background:var(--soft);border-radius:12px;padding:10px";
+  const fl=el("label","","Fill from listing text");const ft=document.createElement("textarea");ft.id="fillTxt";ft.rows=3;ft.placeholder="Copy the text of the listing page and paste it here";ft.style.background="var(--card)";fl.append(ft);
+  const fr=el("div","sub","");const fbtn=el("button","btn","Fill in");fbtn.style.alignSelf="flex-start";
+  fbtn.onclick=()=>{
+    if(!ft.value.trim()){fr.textContent="Paste some listing text first.";return}
+    const r=applyListing(h,ft.value);
+    if(!r.got.length){fr.textContent="I could not find a price, size or bedrooms in that text. Try copying more of the page.";return}
+    save(h.id,r.patch);render();panel();
+    const f2=$("#fillRes");if(f2)f2.textContent="Filled in: "+r.got.join(", ")+"."+(r.miss.length?" Not found: "+r.miss.join(", ")+".":"");
+  };
+  fb.append(fl,fbtn,fr);fr.id="fillRes";
+  p.append(fb);
   const upd=(k,conv)=>v=>{const o={};o[k]=conv?conv(v):v;saveSoon(h.id,o);if(k!=="note"&&k!=="url")render2()};
   const render2=()=>{const y=$("#board").scrollLeft;render();$("#board").scrollLeft=y};
   p.append(field("Address",h.addr,upd("addr")),field("Area",h.area,upd("area")));
@@ -199,27 +211,76 @@ function addHome(sid){
   if(db){const{id:_,...rest}=h;db.doc("homes/"+id).set(rest).catch(e=>note("Could not save: "+(e&&e.message||e)))}else persist();
 }
 
+const STYPE={avenue:"Ave",street:"St",drive:"Dr",road:"Rd",crescent:"Cres",place:"Pl",boulevard:"Blvd",court:"Ct",lane:"Ln",terrace:"Terr",highway:"Hwy",circle:"Cir",way:"Way",close:"Cl",trail:"Trail",walk:"Walk",gate:"Gate",row:"Row",mews:"Mews",parkway:"Pky",crossing:"Xing"};
+const CITIES=new Set(["langley","surrey","abbotsford","burnaby","vancouver","coquitlam","delta","richmond","maple-ridge","maple","ridge","aldergrove","cloverdale","murrayville","walnut","grove","white","rock","port","kells","mission","chilliwack","newton","fleetwood","guildford","city","township","bc","heights","willoughby","district","of"]);
 function fromLink(u){
   let url;try{url=new URL(u.trim())}catch(e){return null}
   if(url.protocol!=="https:"||!/(^|\.)realtor\.ca$/.test(url.hostname))return null;
   const m=url.pathname.match(/\/real-estate\/(\d+)\/?([^/]*)/);if(!m)return null;
-  const t=(m[2]||"").split("-").filter(Boolean);
-  const cap=w=>/\d/.test(w)?w.toUpperCase():w.charAt(0).toUpperCase()+w.slice(1);
-  let city="",addr=t.slice();
-  if(addr.length>2){city=cap(addr.pop())}
-  if(addr.length>2&&/^\d+$/.test(addr[0])&&/^\d+$/.test(addr[1])){addr=[addr[0]+"-"+addr[1]].concat(addr.slice(2))}
-  return{addr:addr.map(cap).join(" ")||"New listing",area:city,url:url.origin+url.pathname,mls:m[1]};
+  const t=decodeURIComponent(m[2]||"").split("-").filter(Boolean).filter((w,i,a)=>i===0||w.toLowerCase()!==a[i-1].toLowerCase());
+  const cap=w=>/\d/.test(w)?w.toUpperCase().replace(/^(\d+)(ST|ND|RD|TH)$/,(x,n,sfx)=>n+sfx.toLowerCase()):w.charAt(0).toUpperCase()+w.slice(1).toLowerCase();
+  let ci=t.length;
+  for(let i=t.length-1;i>0&&CITIES.has(t[i].toLowerCase())&&t.length-i<=3;i--)ci=i;
+  const cityW=t.slice(ci),addrW=t.slice(0,ci);
+  let unit="",rest=addrW;
+  if(rest.length>2&&/^\d+[a-z]?$/i.test(rest[0])&&/^\d+[a-z]?$/i.test(rest[1])){unit=rest[0].toUpperCase();rest=rest.slice(1)}
+  const num=rest[0]?rest[0].toUpperCase():"";
+  const street=rest.slice(1).map((w,i)=>{const k=w.toLowerCase();return STYPE[k]&&i>0?STYPE[k]:cap(w)});
+  const addr=(unit?unit+"-":"")+[num].concat(street).join(" ").trim();
+  return{addr:addr||"New listing",area:cityW.map(cap).join(" "),url:url.origin+url.pathname,id:m[1]};
+}
+function parseListing(txt){
+  const t=String(txt||"").replace(/\u00a0/g," ").replace(/[ \t]+/g," ");
+  const out={},g=(re,i)=>{const m=t.match(re);return m?m[i||1]:null};
+  const num=x=>x==null?null:Number(String(x).replace(/,/g,""));
+  const pm=t.match(/(?:list(?:ing)? price|asking(?: price)?|price)\W{0,6}\$\s?(\d{3}(?:,\d{3})+)/i)||t.match(/\$\s?(\d{3}(?:,\d{3})+)(?!\.\d)/);
+  if(pm)out.price=num(pm[1]);
+  let bd=g(/bed(?:room)?s?(?: above grade| total)?\W{0,4}(\d{1,2})\b/i)||g(/(?<![\w.,$])(\d{1,2})[ ]*(?:\+[ ]*\d[ ]*)?(?:bed(?:room)?s?|bd|br)\b/i);
+  if(bd)out.bd=Number(bd);
+  const den=/\b(?:\d\s*\+\s*den|plus den|\+\s*den|bed(?:room)?s?\W{0,4}\d+\s*\+\s*den)\b/i.test(t)||/\b\d\s*bed(?:room)?s?\s*\+\s*den/i.test(t);
+  let full=g(/(\d+)\s*full\s*bath/i)||g(/full\s*bath(?:room)?s?\W{0,4}(\d+)/i);
+  let half=g(/(\d+)\s*(?:half|1\/2|partial)[\s-]*bath/i)||g(/(?:half|partial)[\s-]*bath(?:room)?s?\W{0,4}(\d+)/i);
+  let ba=null;
+  if(full!=null)ba=Number(full)+(half?Number(half)*0.5:0);
+  else{const b=g(/bath(?:room)?s?(?: \(total\))?\W{0,4}(\d{1,2}(?:\.\d)?)\b/i)||g(/(?<![\w.,$])(\d{1,2}(?:\.\d)?)[ ]*(?:bath(?:room)?s?|ba)\b/i);if(b)ba=Number(b)}
+  if(ba!=null)out.ba=ba;
+  const sf=g(/(\d,\d{3}|\d{3,4})\s*(?:sq\.?\s?ft|sqft|square\s*feet|sf)\b/i)||g(/(?:interior|floor|living)\s*(?:size|area)\W{0,12}(\d,?\d{3})/i);
+  if(sf)out.sf=num(sf);
+  const st=g(/(?:maintenance|strata|condo)\s*fees?[^$\n]{0,45}\$\s?(\d{2,4}(?:\.\d\d)?)/i);
+  if(st)out.strata=Number(st);
+  const by=g(/(?:built in|year built|built)\D{0,12}((?:19|20)\d\d)/i);if(by)out.built=Number(by);
+  const mls=g(/\b(R\d{7})\b/);if(mls)out.mls=mls;
+  const oh=t.match(/open houses?\W{0,6}((?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2})[^\n]{0,12}?(\d{1,2}(?::\d\d)?\s*(?:am|pm)?\s*(?:-|to|\u2013)\s*\d{1,2}(?::\d\d)?\s*(?:am|pm))/i);
+  if(oh)out.oh=oh[2]+", "+oh[3].replace(/\s+/g," ");
+  if(den)out.den=true;
+  return out;
+}
+function applyListing(h,txt){
+  const p=parseListing(txt),patch={},got=[],miss=[];
+  if(p.price){patch.price=p.price;got.push("price")}else miss.push("price");
+  const bits=[];
+  if(p.bd!=null){bits.push(p.bd+" bd"+(p.den?" + den":""));got.push("bedrooms")}else miss.push("bedrooms");
+  if(p.ba!=null){bits.push(p.ba+" ba");got.push("bathrooms")}else miss.push("bathrooms");
+  if(p.sf){bits.push(p.sf.toLocaleString("en-CA")+" sq ft");got.push("size")}else miss.push("size");
+  if(bits.length)patch.beds=bits.join(" \u00b7 ");
+  const extra=[];
+  if(p.mls)extra.push("MLS "+p.mls);
+  if(p.strata!=null){extra.push("Strata $"+(p.strata%1?p.strata.toFixed(2):p.strata)+"/mo");got.push("strata")}else miss.push("strata");
+  if(p.built)extra.push("Built "+p.built);
+  if(p.oh){patch.oh=p.oh;got.push("open house")}
+  if(extra.length){const line=extra.join(". ")+".";patch.note=(h.note?h.note.replace(/\s*$/,"")+"\n":"")+line}
+  return{patch,got,miss};
 }
 $("#linkForm").addEventListener("submit",e=>{
   e.preventDefault();
   const v=$("#link").value;if(!v.trim())return;
   const p=fromLink(v);
   if(!p){note("That doesn't look like a realtor.ca listing link. It should start with https://www.realtor.ca/real-estate/");return}
-  if(homes.some(h=>h.url&&h.url.indexOf("/"+p.mls+"/")>0)){note("That listing is already on the board.");return}
+  if(homes.some(h=>h.url&&h.url.indexOf("/"+p.id+"/")>0)){note("That listing is already on the board.");return}
   const id="h"+Date.now().toString(36);
   const h={id,addr:p.addr,area:p.area,price:0,beds:"",score:0,tag:"From link",col:"watch",ord:Date.now(),visited:false,oh:"",note:"",url:p.url};
   homes.push(h);selId=id;$("#link").value="";render();panel();
-  note("Added from the link. Fill in the price and details in the panel, then check the address.");
+  note("Added from the link. Open the listing, copy its page text, and paste it under Fill from listing text in the panel.");setTimeout(()=>{const f=$("#fillTxt");if(f)f.focus()},50);
   if(db){const{id:_,...rest}=h;db.doc("homes/"+id).set(rest).catch(x=>note("Could not save: "+(x&&x.message||x)))}else persist();
 });
 
