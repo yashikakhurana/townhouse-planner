@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home search tracker</title>
+<style>
+:root{color-scheme:light;--ink:#180e30;--mute:#5b5270;--line:#e3e2e7;--bg:#f7f6fb;--col:#efedf2;--card:#fff;--acc:#764edd;--accd:#5939a8;--soft:#f5ecff;--soft2:#3e2976;--bd:#9a98a0}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:18px 28px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:22px}
+.sub{font-size:13px;color:var(--mute)}
+nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+nav a{padding:7px 14px;border-radius:24px;font-size:13px;color:var(--mute);text-decoration:none}
+nav a:hover{background:var(--soft)}
+nav a.on{background:var(--soft);color:var(--soft2);font-weight:600}
+.btn,.ghost{white-space:nowrap}a.ghost{color:inherit}.btn{border:0;border-radius:24px;padding:9px 18px;background:var(--acc);color:#fff;font-size:13px;font-weight:600}
+.btn:hover{background:var(--accd)}
+.ghost{border:1px solid var(--bd);background:transparent;border-radius:24px;padding:8px 14px;font-size:13px}
+.ghost:hover{background:var(--soft)}
+.wrap{display:flex;min-height:calc(100vh - 140px)}
+.board{display:flex;flex:1;gap:14px;padding:16px 28px 28px;overflow-x:auto;align-items:flex-start;min-width:0}
+.col{flex:0 0 260px;display:flex;flex-direction:column;gap:10px;background:var(--col);border-radius:16px;padding:12px;min-height:300px}
+.col.over{outline:2px dashed var(--acc);outline-offset:-2px}
+.ch{display:flex;align-items:center;justify-content:space-between;padding:2px 4px}
+.ch b{font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:8px}
+.cnt{font-size:12px;font-weight:600;color:var(--mute);background:var(--card);border-radius:12px;padding:2px 9px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;cursor:grab;transition:box-shadow .12s}
+.card:hover{box-shadow:0 4px 14px rgba(24,14,48,.16)}
+.card.sel{border:2px solid var(--acc)}
+.card.drag{opacity:.4}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.addr{font-size:14px;font-weight:700;line-height:1.25}
+.score{flex:none;font-size:12px;font-weight:700;color:var(--soft2);background:var(--soft);border-radius:10px;padding:2px 8px}
+.area,.beds{font-size:12px;color:var(--mute)}
+.price{font-size:16px;font-weight:700}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:#ffdbc5;color:#6b3300}
+.vis{background:#d9f3e8;color:#06674b}
+.oh{background:#e1e8ff;color:#27358f}
+.add{border:1px dashed var(--bd);background:transparent;border-radius:12px;padding:8px;font-size:13px;color:var(--mute)}
+.add:hover{background:var(--card)}
+.note{font-size:12px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.seg{display:flex;border:1px solid var(--bd);border-radius:24px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:7px 16px;font-size:13px}
+.seg button.on{background:var(--soft);color:var(--soft2);font-weight:700}
+#mapView{display:none;flex:1;min-width:0;padding:16px 28px 28px;gap:16px;flex-wrap:wrap;align-items:flex-start}
+#mapView.show{display:flex}
+.mapbox{flex:1 1 560px;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px}
+.mapbox svg{width:100%;height:auto;display:block}
+.mapside{flex:0 0 280px;display:flex;flex-direction:column;gap:8px}
+.mfil{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.mrow{display:flex;gap:8px;align-items:center;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13px;width:100%}
+.mrow.sel{border:2px solid var(--acc)}
+.mrow small{display:block;color:var(--mute);font-size:12px}
+aside{flex:0 0 320px;background:var(--card);border-left:1px solid var(--line);padding:20px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+aside[hidden]{display:none}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600}
+input,textarea,select{padding:9px 12px;border:1px solid var(--bd);border-radius:12px;background:transparent;font-size:14px;font-weight:400}
+.two>*{min-width:0}input,textarea{width:100%}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--bd);background:transparent;border-radius:14px;padding:5px 11px;font-size:12px;font-weight:600}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.del{border:1px solid #c52d4f;color:#c52d4f;background:transparent;border-radius:24px;padding:9px;font-size:13px;font-weight:600;margin-top:auto}
+#expBox[hidden]{display:none!important}
+#msg{padding:10px 28px;font-size:13px;color:var(--mute)}
+@media(max-width:760px){aside{position:fixed;inset:0;flex:none;z-index:5}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Langley townhouse search</h1><div class="sub" id="sub">Loading</div></div>
+  <nav>
+    <div class="seg" role="group" aria-label="View"><button id="vBoard" class="on">Board</button><button id="vMap">Map</button></div>
+    <a href="index.html">Planner</a><a href="listings.html">Listings</a><a href="shortlist.html">Shortlist</a><a class="on" href="tracker.html">Tracker</a>
+    <button class="ghost" id="sort">Sort: manual</button>
+    <button class="ghost" id="export">Export CSV</button>
+    <form id="linkForm" style="display:flex;gap:6px"><input id="link" type="url" placeholder="Paste a realtor.ca link" aria-label="realtor.ca link" style="min-width:200px;width:220px;padding:8px 14px;border-radius:24px"><button class="btn" type="submit">Add from link</button></form>
+    <button class="ghost" id="new">Add blank</button>
+  </nav>
+</header>
+<div id="msg">Drag a tile to change its stage or reorder it. Click a tile to edit it. Changes save automatically.</div>
+<div id="expBox" hidden style="position:fixed;inset:0;background:rgba(24,14,48,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-label="Export CSV" style="background:var(--card);border-radius:16px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto"><div class="row"><h2 style="margin:0;font-size:18px">Export to CSV</h2><button class="ghost" id="expClose">Close</button></div><div class="sub" style="margin:6px 0 12px">Choose which homes to include. The file is sorted by priority.</div><div id="expBody"></div><div id="expErr" class="sub" style="min-height:18px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="ghost" id="expCopy">Copy</button><button class="btn" id="expGo">Download</button></div></div></div>
+<div class="wrap">
+  <div class="board" id="board"></div>
+  <div id="mapView"><div class="mapbox"><svg id="svg" viewBox="0 0 900 620" role="img" aria-label="Map of homes"></svg><div class="sub" style="padding:6px 8px">Numbered dots are placed from each home's coordinates. Some are approximate, and homes in the same complex are fanned out around one spot. The dotted circle is 1 km around the SkyTrain stand-in. Pages like this cannot load street map images, so use the Google Maps button for streets.</div></div><div class="mapside"><div class="mfil" id="mfil"></div><div id="mlist" style="display:flex;flex-direction:column;gap:8px"></div></div></div>
+  <aside id="panel" hidden></aside>
+</div>
+<script>
+const PRI={high:["High priority","#ffd9e0","#8a1030"],med:["Medium priority","#fff0c2","#6b4500"],low:["Low priority","#e3e2e7","#312f33"]};const PRK={high:1,med:2,low:3};
+const STAGES=[["watch","Watching","#9a98a0"],["short","Shortlisted","#764edd"],["visit","Visited","#b26100"],["offer","Offer","#455fe7"],["done","Sold or passed","#008865"]];
+let showPlaces=true,sortMode="manual",expSel=new Set(),view="board",mapStages=new Set(["short","visit","offer"]),db=null,homes=[],selId=null,dragId=null,loaded=false;
+const $=s=>document.querySelector(s);
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+const money=n=>n?"$"+Number(n).toLocaleString("en-CA"):"$–";
+const SEED=[{"id": "h01", "addr": "6-6651 203 St", "area": "Willoughby Heights", "price": 675000, "beds": "3 bd · 2.5 ba · 1,343 sq ft", "score": 71, "tag": "Realtor", "col": "short", "ord": 1, "visited": false, "oh": "", "note": "Strata $353/mo", "url": "", "lat": 49.12363, "lng": -122.6607, "pri": ""}, {"id": "h02", "addr": "78-20760 Duncan Way", "area": "Langley City", "price": 739900, "beds": "3 bd · 3 ba · 1,597 sq ft", "score": 65, "tag": "Rajat", "col": "short", "ord": 2, "visited": false, "oh": "", "note": "Strata $492/mo", "url": "https://www.realtor.ca/real-estate/30490448/78-20760-duncan-way-langley", "lat": 49.10699, "lng": -122.64956, "pri": ""}, {"id": "h03", "addr": "107-5330 198 St", "area": "Langley City", "price": 699900, "beds": "3 bd · 3 ba · 1,364 sq ft", "score": 63, "tag": "Realtor", "col": "short", "ord": 3, "visited": false, "oh": "", "note": "Newly built. Strata $513/mo", "url": "", "lat": 49.1015, "lng": -122.6665, "pri": ""}, {"id": "h04", "addr": "222-5430 201 St", "area": "Langley City (condo)", "price": 540000, "beds": "2 bd · 2 ba · 1,042 sq ft", "score": 56, "tag": "Realtor", "col": "short", "ord": 4, "visited": false, "oh": "", "note": "Condo. Strata $407/mo", "url": "", "lat": 49.1015, "lng": -122.663, "pri": ""}, {"id": "h05", "addr": "5-6450 199 St", "area": "Willoughby Heights", "price": 719000, "beds": "3 bd · 3 ba · 1,307 sq ft", "score": 51, "tag": "Realtor", "col": "short", "ord": 5, "visited": false, "oh": "", "note": "Corner unit, tandem garage", "url": "", "lat": 49.11975, "lng": -122.67035, "pri": ""}, {"id": "h06", "addr": "27-19752 55A Ave", "area": "Langley City", "price": 699990, "beds": "3 bd · 3 ba · 1,514 sq ft", "score": 69, "tag": "Rajat + realtor", "col": "visit", "ord": 1, "visited": true, "oh": "", "note": "Visited Dec 20. Strata $471/mo", "url": "https://www.realtor.ca/real-estate/30573059/27-19752-55a-avenue-langley", "lat": 49.10307, "lng": -122.67569, "pri": ""}, {"id": "h07", "addr": "70-20350 68 Ave", "area": "Willoughby Heights", "price": 749000, "beds": "3 bd · 2.5 ba · 1,504 sq ft", "score": 61, "tag": "Rajat", "col": "visit", "ord": 2, "visited": true, "oh": "", "note": "Visited Dec 20. Strata $368/mo", "url": "", "lat": 49.125, "lng": -122.6585, "pri": ""}, {"id": "h08", "addr": "96-20498 82 Ave", "area": "Willoughby Heights", "price": 759900, "beds": "3 bd · 2.5 ba · 1,441 sq ft", "score": 61, "tag": "Rajat", "col": "visit", "ord": 3, "visited": true, "oh": "", "note": "Visited Dec 20. Strata $213/mo", "url": "", "lat": 49.14836, "lng": -122.65489, "pri": ""}, {"id": "h09", "addr": "3-6651 203 St", "area": "Willoughby Heights", "price": 719900, "beds": "3 bd · 1,525 sq ft", "score": 66, "tag": "Maybe", "col": "watch", "ord": 1, "visited": false, "oh": "", "note": "", "url": "", "lat": 49.12363, "lng": -122.6607, "pri": ""}, {"id": "h10", "addr": "72-6450 199 St", "area": "Willoughby Heights", "price": 745000, "beds": "3 bd · 4 ba · 1,818 sq ft", "score": 66, "tag": "Maybe", "col": "watch", "ord": 2, "visited": false, "oh": "", "note": "Double garage", "url": "", "lat": 49.11975, "lng": -122.67035, "pri": ""}, {"id": "h11", "addr": "4-19752 55A Ave", "area": "Langley City", "price": 718000, "beds": "3 bd · 3 ba · 1,573 sq ft", "score": 66, "tag": "Added Dec 23", "col": "watch", "ord": 3, "visited": false, "oh": "", "note": "Check it is still active", "url": "", "lat": 49.10307, "lng": -122.67569, "pri": ""}, {"id": "h12", "addr": "16-20771 Duncan Way", "area": "Langley City", "price": 738500, "beds": "3 bd · 3 ba · 1,460 sq ft", "score": 59, "tag": "Maybe", "col": "watch", "ord": 4, "visited": false, "oh": "", "note": "Strata $445/mo", "url": "", "lat": 49.10699, "lng": -122.64956, "pri": ""}, {"id": "h13", "addr": "51-20860 76 Ave", "area": "Willoughby Heights", "price": 768000, "beds": "3 bd · 3 ba · 1,421 sq ft", "score": 45, "tag": "Maybe", "col": "watch", "ord": 5, "visited": false, "oh": "", "note": "", "url": "", "lat": 49.1405, "lng": -122.6475, "pri": ""}, {"id": "h14", "addr": "51-4967 220 St", "area": "Murrayville", "price": 749900, "beds": "3 bd · 3 ba · 1,337 sq ft", "score": 44, "tag": "Maybe", "col": "watch", "ord": 6, "visited": false, "oh": "", "note": "Price conflicts online. Strata $381.68/mo", "url": "", "lat": 49.0975, "lng": -122.6262, "pri": ""}, {"id": "h15", "addr": "60-8438 207A St", "area": "Willoughby Heights", "price": 734900, "beds": "2 bd + den · 2.5 ba · 1,264 sq ft", "score": 36, "tag": "Maybe", "col": "watch", "ord": 7, "visited": false, "oh": "", "note": "", "url": "", "lat": 49.1558, "lng": -122.6485, "pri": ""}];
+const LKEY="townhouse.tracker.v1";
+function persist(){try{localStorage.setItem(LKEY,JSON.stringify(homes))}catch(e){}}
+function loadLocal(){try{const r=localStorage.getItem(LKEY);if(r){const a=JSON.parse(r);if(Array.isArray(a))return a}}catch(e){}return JSON.parse(JSON.stringify(SEED))}
+function save(id,patch){
+  const h=homes.find(x=>x.id===id);if(h)Object.assign(h,patch);
+  if(db)db.doc("homes/"+id).update(patch).catch(e=>note("Could not save: "+(e&&e.message||e)));else persist();
+}
+function note(t){$("#msg").textContent=t}
+let timers={};
+function saveSoon(id,patch){Object.assign(homes.find(x=>x.id===id)||{},patch);clearTimeout(timers[id]);timers[id]=setTimeout(()=>save(id,patch),500)}
+function render(){
+  if(view==="map")renderMap();
+  const b=$("#board");b.textContent="";
+  $("#sub").textContent=homes.length+" homes tracked";
+  STAGES.forEach(([sid,title,color])=>{
+    const cards=homes.filter(h=>h.col===sid).sort((a,c)=>sortMode==="priority"?((PRK[a.pri]||9)-(PRK[c.pri]||9)||(a.ord||0)-(c.ord||0)):(a.ord||0)-(c.ord||0));
+    const col=el("div","col");col.dataset.col=sid;
+    const ch=el("div","ch"),l=el("div");const d=el("span","dot");d.style.background=color;l.append(d,el("b","",title));ch.append(l,el("span","cnt",cards.length));col.append(ch);
+    cards.forEach(h=>col.append(tile(h)));
+    const a=el("button","add","Add here");a.onclick=()=>addHome(sid);col.append(a);
+    col.addEventListener("dragover",e=>{e.preventDefault();col.classList.add("over")});
+    col.addEventListener("dragleave",()=>col.classList.remove("over"));
+    col.addEventListener("drop",e=>{e.preventDefault();col.classList.remove("over");dropOn(sid,e)});
+    b.append(col);
+  });
+}
+function tile(h){
+  const c=el("div","card"+(h.id===selId?" sel":""));c.draggable=true;c.dataset.id=h.id;
+  const r=el("div","row");r.append(el("div","addr",h.addr||"New listing"),el("div","score",h.score||"–"));
+  c.append(r,el("div","area",h.area||""));
+  const p=el("div","row");p.append(el("span","price",money(h.price)),el("span","beds",h.beds||""));c.append(p);
+  const t=el("div","tags");
+  if(h.tag)t.append(el("span","tag",h.tag));
+  if(h.pri&&PRI[h.pri]){const pb=el("span","tag",PRI[h.pri][0]);pb.style.background=PRI[h.pri][1];pb.style.color=PRI[h.pri][2];t.prepend(pb)}
+  if(h.visited)t.append(el("span","tag vis","Visited"));
+  if(h.oh)t.append(el("span","tag oh","Open house "+h.oh));
+  if(t.children.length)c.append(t);
+  if(h.note)c.append(el("div","note",h.note));
+  c.addEventListener("dragstart",e=>{dragId=h.id;c.classList.add("drag");try{e.dataTransfer.setData("text/plain",h.id)}catch(x){}});
+  c.addEventListener("dragend",()=>{c.classList.remove("drag");dragId=null});
+  c.addEventListener("click",()=>{selId=h.id;render();panel()});
+  return c;
+}
+function dropOn(sid,e){
+  if(!dragId)return;
+  const cards=[...e.currentTarget.querySelectorAll(".card")].filter(x=>x.dataset.id!==dragId);
+  let before=null;
+  for(const c of cards){const r=c.getBoundingClientRect();if(e.clientY<r.top+r.height/2){before=c;break}}
+  const list=cards.map(c=>homes.find(h=>h.id===c.dataset.id));
+  const idx=before?list.findIndex(h=>h.id===before.dataset.id):list.length;
+  const prev=idx>0?list[idx-1].ord||0:null,next=idx<list.length?list[idx].ord||0:null;
+  const ord=prev==null&&next==null?1:prev==null?next-1:next==null?prev+1:(prev+next)/2;
+  const h=homes.find(x=>x.id===dragId);
+  const patch={col:sid,ord:ord};
+  if(sid==="visit"&&!h.visited)patch.visited=true;
+  save(dragId,patch);render();if(selId===dragId)panel();
+}
+function field(label,val,fn,type,ph){const l=el("label","",label);const i=el(type==="area"?"textarea":"input");if(type==="area")i.rows=4;else if(type)i.type=type;i.value=val==null?"":val;if(ph)i.placeholder=ph;i.addEventListener("input",()=>fn(i.value));l.append(i);return l}
+function panel(){
+  const p=$("#panel");const h=homes.find(x=>x.id===selId);
+  if(!h){p.hidden=true;return}
+  p.hidden=false;p.textContent="";
+  const top=el("div","row");top.append(el("h2","", "Edit tile"));top.lastChild.style.cssText="margin:0;font-size:17px";
+  const cl=el("button","ghost","Close");cl.onclick=()=>{selId=null;render();panel()};top.append(cl);p.append(top);
+  const upd=(k,conv)=>v=>{const o={};o[k]=conv?conv(v):v;saveSoon(h.id,o);if(k!=="note"&&k!=="url")render2()};
+  const render2=()=>{const y=$("#board").scrollLeft;render();$("#board").scrollLeft=y};
+  p.append(field("Address",h.addr,upd("addr")),field("Area",h.area,upd("area")));
+  const two=el("div","two");
+  two.append(field("Asking price",h.price,upd("price",v=>Number(String(v).replace(/[^0-9.]/g,""))||0),"text"),field("Score",h.score,upd("score",v=>Number(v)||0),"number"));
+  p.append(two,field("Beds, baths, size",h.beds,upd("beds"),"text","3 bd · 2.5 ba · 1,400 sq ft"));
+  const pl=el("div","","Priority");pl.style.cssText="font-size:12px;font-weight:600";p.append(pl);
+  const pc=el("div","chips");[["","None"],["high","High"],["med","Medium"],["low","Low"]].forEach(([k,t])=>{const c=el("button","chip"+((h.pri||"")===k?" on":""),t);c.onclick=()=>{save(h.id,{pri:k});render();panel()};pc.append(c)});p.append(pc);
+  p.append(el("div","",""));p.lastChild.style.cssText="font-size:12px;font-weight:600";p.lastChild.textContent="Stage";
+  const chips=el("div","chips");
+  STAGES.forEach(([sid,t])=>{const c=el("button","chip"+(h.col===sid?" on":""),t);c.onclick=()=>{save(h.id,{col:sid,ord:Date.now()});render();panel()};chips.append(c)});
+  p.append(chips);
+  const v=el("button","ghost",h.visited?"Visited: yes (tap to undo)":"Visited: no (tap to mark visited)");v.style.textAlign="left";v.style.borderRadius="12px";v.onclick=()=>{save(h.id,{visited:!h.visited});render();panel()};p.append(v);
+  p.append(field("Open house date",h.oh,upd("oh"),"text","Sat Jan 10, 2-4 pm"),field("Tag",h.tag,upd("tag"),"text","Rajat, Realtor, Maybe"),field("Listing link",h.url,upd("url"),"url","https://www.realtor.ca/..."));
+  if(h.url&&/^https:\/\//.test(h.url)){const a=el("a","","Open listing");a.href=h.url;a.target="_blank";a.rel="noopener";a.style.cssText="font-size:13px;color:var(--acc)";p.append(a)}
+  const ll=el("div","two");ll.append(field("Latitude",h.lat,upd("lat",v=>v===""?null:Number(v)),"number","49.10"),field("Longitude",h.lng,upd("lng",v=>v===""?null:Number(v)),"number","-122.65"));ll.querySelectorAll("input").forEach(i=>i.step="any");p.append(ll);
+  if(typeof h.lat==="number"&&typeof h.lng==="number"){const g=el("a","","View on Google Maps");g.href="https://www.google.com/maps/search/?api=1&query="+h.lat+","+h.lng;g.target="_blank";g.rel="noopener";g.style.cssText="font-size:13px;color:var(--acc)";p.append(g)}
+  p.append(field("Notes",h.note,upd("note"),"area"));
+  const d=el("button","del","Remove tile");d.onclick=()=>{if(!confirm("Remove "+(h.addr||"this tile")+"?"))return;if(db)db.doc("homes/"+h.id).delete();homes=homes.filter(x=>x.id!==h.id);if(!db)persist();selId=null;render();panel()};p.append(d);
+}
+function addHome(sid){
+  const id="h"+Date.now().toString(36);
+  const h={id,addr:"New listing",area:"",price:0,beds:"",score:0,tag:"",col:sid||"watch",ord:Date.now(),visited:false,oh:"",note:"",url:""};
+  homes.push(h);selId=id;render();panel();
+  if(db){const{id:_,...rest}=h;db.doc("homes/"+id).set(rest).catch(e=>note("Could not save: "+(e&&e.message||e)))}else persist();
+}
+
+function fromLink(u){
+  let url;try{url=new URL(u.trim())}catch(e){return null}
+  if(url.protocol!=="https:"||!/(^|\.)realtor\.ca$/.test(url.hostname))return null;
+  const m=url.pathname.match(/\/real-estate\/(\d+)\/?([^/]*)/);if(!m)return null;
+  const t=(m[2]||"").split("-").filter(Boolean);
+  const cap=w=>/\d/.test(w)?w.toUpperCase():w.charAt(0).toUpperCase()+w.slice(1);
+  let city="",addr=t.slice();
+  if(addr.length>2){city=cap(addr.pop())}
+  if(addr.length>2&&/^\d+$/.test(addr[0])&&/^\d+$/.test(addr[1])){addr=[addr[0]+"-"+addr[1]].concat(addr.slice(2))}
+  return{addr:addr.map(cap).join(" ")||"New listing",area:city,url:url.origin+url.pathname,mls:m[1]};
+}
+$("#linkForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const v=$("#link").value;if(!v.trim())return;
+  const p=fromLink(v);
+  if(!p){note("That doesn't look like a realtor.ca listing link. It should start with https://www.realtor.ca/real-estate/");return}
+  if(homes.some(h=>h.url&&h.url.indexOf("/"+p.mls+"/")>0)){note("That listing is already on the board.");return}
+  const id="h"+Date.now().toString(36);
+  const h={id,addr:p.addr,area:p.area,price:0,beds:"",score:0,tag:"From link",col:"watch",ord:Date.now(),visited:false,oh:"",note:"",url:p.url};
+  homes.push(h);selId=id;$("#link").value="";render();panel();
+  note("Added from the link. Fill in the price and details in the panel, then check the address.");
+  if(db){const{id:_,...rest}=h;db.doc("homes/"+id).set(rest).catch(x=>note("Could not save: "+(x&&x.message||x)))}else persist();
+});
+
+const SKY=[49.10635,-122.65449];
+const GROCERY=[[49.14540,-122.64957],[49.16581,-122.66334],[49.11960,-122.66113],[49.12144,-122.66109],[49.16281,-122.63592],[49.10746,-122.66306],[49.10230,-122.65817],[49.10260,-122.64426],[49.17714,-122.64664]];
+const PHARMACY=[[49.14906,-122.65808],[49.14530,-122.64849],[49.12016,-122.66118],[49.11816,-122.67145],[49.16312,-122.63974],[49.16253,-122.63366],[49.10602,-122.66272],[49.10694,-122.66183],[49.10334,-122.65092],[49.10448,-122.65050],[49.15900,-122.65980],[49.15552,-122.66693],[49.10789,-122.65031]];
+function renderMap(){
+  const fil=$("#mfil");fil.textContent="";
+  STAGES.forEach(([sid,t])=>{const c=el("button","chip"+(mapStages.has(sid)?" on":""),t);c.onclick=()=>{mapStages.has(sid)?mapStages.delete(sid):mapStages.add(sid);renderMap()};fil.append(c)});
+  const lay=el("label","");lay.style.cssText="flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:13px;width:100%;margin-top:4px";
+  const cb=document.createElement("input");cb.type="checkbox";cb.checked=showPlaces;cb.style.width="auto";cb.onchange=()=>{showPlaces=cb.checked;renderMap()};
+  lay.append(cb,"Show grocery stores (green squares) and pharmacies (red crosses)");fil.append(lay);
+  const shown=homes.filter(h=>mapStages.has(h.col));
+  const placed=shown.filter(h=>typeof h.lat==="number"&&typeof h.lng==="number");
+  const list=$("#mlist");list.textContent="";
+  const svg=$("#svg");svg.textContent="";
+  const NS="http://www.w3.org/2000/svg";
+  const mk=(n,a,tx)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(tx!=null)e.textContent=tx;svg.append(e);return e};
+  const pts=placed.map(h=>[h.lat,h.lng]).concat([SKY]);
+  const lat0=pts.reduce((a,p)=>a+p[0],0)/pts.length,k=Math.cos(lat0*Math.PI/180);
+  let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  pts.forEach(p=>{const x=p[1]*k,y=-p[0];minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)});
+  const W=900,H=620,pad=90,sc=Math.min((W-2*pad)/Math.max(maxX-minX,1e-4),(H-2*pad)/Math.max(maxY-minY,1e-4));
+  const ox=(W-(maxX-minX)*sc)/2,oy=(H-(maxY-minY)*sc)/2;
+  const X=p=>ox+(p[1]*k-minX)*sc,Y=p=>oy+(-p[0]-minY)*sc;
+  mk("rect",{x:0,y:0,width:W,height:H,rx:12,fill:"#f7f6fb"});
+  const kmPx=sc/111.32*(1/1)*(1)/1;const r1=sc*(1/111.32);
+  mk("circle",{cx:X(SKY),cy:Y(SKY),r:r1,fill:"none",stroke:"#9a98a0","stroke-dasharray":"3 5"});
+  const sx=X(SKY),sy=Y(SKY);
+  mk("path",{d:`M${sx} ${sy-9}L${sx+9} ${sy}L${sx} ${sy+9}L${sx-9} ${sy}Z`,fill:"#180e30"});
+  mk("text",{x:sx,y:sy+26,"font-size":12,fill:"#5b5270","text-anchor":"middle"},"SkyTrain stand-in");
+  if(showPlaces){
+    const inb=p=>{const x=X(p),y=Y(p);return x>8&&x<W-8&&y>8&&y<H-8};
+    GROCERY.filter(inb).forEach(p=>{mk("rect",{x:X(p)-5,y:Y(p)-5,width:10,height:10,rx:2,fill:"#008865",opacity:.75})});
+    PHARMACY.filter(inb).forEach(p=>{mk("path",{d:`M${X(p)-2.5} ${Y(p)-6}h5v3.5h3.5v5h-3.5v3.5h-5v-3.5h-3.5v-5h3.5z`,fill:"#c52d4f",opacity:.8})});
+  }
+  const groups={};
+  placed.forEach(h=>{const key=h.lat.toFixed(4)+","+h.lng.toFixed(4);(groups[key]=groups[key]||[]).push(h)});
+  const num={};shown.forEach((h,i)=>num[h.id]=i+1);
+  Object.values(groups).forEach(g=>g.forEach((h,i)=>{
+    const a=g.length>1?i/g.length*2*Math.PI-Math.PI/2:0,off=g.length>1?(g.length>2?20:15):0;
+    const cx=X([h.lat,h.lng])+Math.cos(a)*off,cy=Y([h.lat,h.lng])+Math.sin(a)*off;
+    const col=(STAGES.find(s=>s[0]===h.col)||[])[2]||"#764edd";
+    const sel=h.id===selId;
+    const grp=document.createElementNS(NS,"g");grp.setAttribute("style","cursor:pointer");grp.setAttribute("tabindex","0");grp.setAttribute("role","button");grp.setAttribute("aria-label",h.addr);svg.append(grp);
+    const add=(n,at,tx)=>{const e=document.createElementNS(NS,n);for(const k in at)e.setAttribute(k,at[k]);if(tx!=null)e.textContent=tx;grp.append(e)};
+    const tt=document.createElementNS(NS,"title");tt.textContent=h.addr+(h.price?" · "+money(h.price):"");grp.append(tt);
+    add("circle",{cx,cy,r:sel?15:13,fill:col,stroke:sel?"#180e30":"#fff","stroke-width":sel?3:2});
+    add("text",{x:cx,y:cy+4,"font-size":12,"font-weight":700,fill:"#fff","text-anchor":"middle"},num[h.id]);
+    grp.addEventListener("click",()=>{selId=h.id;renderMap();panel()});
+    grp.addEventListener("keydown",e=>{if(e.key==="Enter"){selId=h.id;renderMap();panel()}});
+  }));
+  shown.forEach(h=>{
+    const b=el("button","mrow"+(h.id===selId?" sel":""));
+    const d=el("span","",num[h.id]);d.style.cssText="flex:none;width:22px;height:22px;border-radius:50%;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;background:"+(STAGES.find(s=>s[0]===h.col)||[])[2];
+    const tx=el("span");tx.append(h.addr||"New listing");
+    const sm=el("small","",(h.price?money(h.price)+" · ":"")+((typeof h.lat==="number")?(h.area||""):"Not on map: add coordinates in the edit panel"));
+    tx.append(sm);b.append(d,tx);b.onclick=()=>{selId=h.id;renderMap();panel()};list.append(b);
+  });
+  if(!shown.length)list.append(el("div","sub","No homes in the selected stages."));
+  const stops=placed.slice(0,9).map(h=>h.lat+","+h.lng);
+  if(stops.length){const g=el("a","ghost","Open these "+stops.length+" in Google Maps");g.href="https://www.google.com/maps/dir/"+stops.join("/");g.target="_blank";g.rel="noopener";g.style.cssText="text-decoration:none;text-align:center;margin-top:4px";list.append(g)}
+}
+function setView(v){view=v;$("#board").style.display=v==="board"?"":"none";$("#mapView").classList.toggle("show",v==="map");$("#vBoard").classList.toggle("on",v==="board");$("#vMap").classList.toggle("on",v==="map");render()}
+$("#vBoard").onclick=()=>setView("board");$("#vMap").onclick=()=>setView("map");
+$("#sort").onclick=()=>{sortMode=sortMode==="manual"?"priority":"manual";$("#sort").textContent="Sort: "+sortMode;render()};
+$("#new").onclick=()=>addHome("watch");
+const csvq=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+function csvFor(list){
+  const rows=[["Priority","Stage","Address","Area","Price","Details","Score","Visited","Open house","Tag","Link","Notes"]].concat(list.map(h=>[h.pri&&PRI[h.pri]?PRI[h.pri][0].split(" ")[0]:"",(STAGES.find(s=>s[0]===h.col)||[])[1],h.addr,h.area,h.price,h.beds,h.score,h.visited?"yes":"no",h.oh,h.tag,h.url,h.note]));
+  return "\ufeff"+rows.map(r=>r.map(csvq).join(",")).join("\r\n");
+}
+function openExport(){
+  expSel=new Set(homes.filter(h=>h.col==="short").map(h=>h.id));
+  drawExport();$("#expBox").hidden=false;
+}
+function drawExport(){
+  const box=$("#expBody");box.textContent="";
+  const q=el("div","chips");
+  const mkc=(t,fn)=>{const b=el("button","chip",t);b.onclick=()=>{fn();drawExport()};q.append(b)};
+  mkc("Shortlisted",()=>expSel=new Set(homes.filter(h=>h.col==="short").map(h=>h.id)));
+  mkc("Shortlisted + visited",()=>expSel=new Set(homes.filter(h=>h.col==="short"||h.col==="visit").map(h=>h.id)));
+  mkc("High + medium priority",()=>expSel=new Set(homes.filter(h=>h.pri==="high"||h.pri==="med").map(h=>h.id)));
+  mkc("All",()=>expSel=new Set(homes.map(h=>h.id)));
+  mkc("None",()=>expSel=new Set());
+  box.append(q);
+  const l=el("div");l.style.cssText="display:flex;flex-direction:column;gap:6px;margin:12px 0;max-height:46vh;overflow:auto";
+  STAGES.forEach(([sid,t])=>{
+    const hs=homes.filter(h=>h.col===sid).sort((a,c)=>(PRK[a.pri]||9)-(PRK[c.pri]||9)||(a.ord||0)-(c.ord||0));
+    if(!hs.length)return;
+    const hd=el("div","",t);hd.style.cssText="font-size:12px;font-weight:700;color:var(--mute);margin-top:6px";l.append(hd);
+    hs.forEach(h=>{
+      const lb=el("label");lb.style.cssText="flex-direction:row;align-items:center;gap:10px;font-weight:400;font-size:14px;border:1px solid var(--line);border-radius:12px;padding:8px 10px";
+      const c=document.createElement("input");c.type="checkbox";c.checked=expSel.has(h.id);c.style.width="auto";c.onchange=()=>{c.checked?expSel.add(h.id):expSel.delete(h.id);$("#expGo").textContent="Download "+expSel.size+" as CSV";$("#expGo").disabled=!expSel.size};
+      const tx=el("span","",(h.addr||"New listing")+" · "+money(h.price)+(h.pri&&PRI[h.pri]?" · "+PRI[h.pri][0]:""));
+      lb.append(c,tx);l.append(lb);
+    });
+  });
+  box.append(l);
+  $("#expGo").textContent="Download "+expSel.size+" as CSV";$("#expGo").disabled=!expSel.size;
+  $("#expErr").textContent="";
+}
+$("#export").onclick=openExport;
+$("#expClose").onclick=()=>{$("#expBox").hidden=true};
+$("#expGo").onclick=async()=>{
+  const list=homes.filter(h=>expSel.has(h.id)).sort((a,c)=>(PRK[a.pri]||9)-(PRK[c.pri]||9));
+  const data=csvFor(list);
+  try{
+    const d=(window.claude&&window.claude.use)?await window.claude.use("downloads"):null;
+    if(!d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/csv"}));a.download="home-tracker.csv";document.body.append(a);a.click();a.remove();$("#expBox").hidden=true;return}
+    await d.save({filename:"home-tracker.csv",data});
+    $("#expBox").hidden=true;
+  }catch(e){if(!(e&&e.code==="declined"))$("#expErr").textContent="Could not save the file ("+(e&&(e.code||e.message)||"error")+"). Try Copy instead."}
+};
+$("#expCopy").onclick=async()=>{
+  const list=homes.filter(h=>expSel.has(h.id)).sort((a,c)=>(PRK[a.pri]||9)-(PRK[c.pri]||9));
+  try{await navigator.clipboard.writeText(csvFor(list));$("#expErr").textContent="Copied. Paste into a spreadsheet."}catch(e){$("#expErr").textContent="Copy was blocked here."}
+};
+render();
+(async()=>{
+  try{db=await claude.use("db")}catch(e){db=null}
+  if(!db){homes=loadLocal();render();$("#sub").textContent=homes.length+" homes tracked (saved in this browser only)";note("Your changes are saved in this browser only. Drag a tile to change its stage. Click a tile to edit it.");return}
+  const t=setTimeout(()=>{if(!loaded)note("Still loading your saved homes")},10000);
+  db.collection("homes").onSnapshot(snap=>{
+    loaded=true;clearTimeout(t);
+    if(snap.metadata&&snap.metadata.fromCache&&!snap.docs.length)return;
+    if(dragId||document.activeElement&&document.activeElement.closest&&document.activeElement.closest("aside"))return;
+    homes=snap.docs.map(d=>Object.assign({id:d.id},d.data()));
+    render();if(selId&&!homes.find(h=>h.id===selId))selId=null;panel();
+    if(!homes.length)note("Nothing saved yet. Add your first listing.");
+  },e=>note("Could not load: "+(e&&e.message||e)));
+})();
+</script>
+</body>
+</html>
