@@ -706,7 +706,46 @@ $("#synHelper").onclick=async()=>{
 
 /* ---- Cloud sync for the standalone copy: a shared JSON blob (jsonblob.com), no sign-in ---- */
 const CKEY="townhouse.sync.id",CAPI="https://jsonblob.com/api/jsonBlob";
-function cloudId(){try{return localStorage.getItem(CKEY)||""}catch(e){return ""}}
+const RKEY="townhouse.sync.repo";
+function repoCfg(){try{const c=JSON.parse(localStorage.getItem(RKEY)||"null");return c&&c.token&&c.repo&&c.path?c:null}catch(e){return null}}
+function cloudId(){try{return repoCfg()?"repo":(localStorage.getItem(CKEY)||"")}catch(e){return ""}}
+const b64e=t=>btoa(unescape(encodeURIComponent(t))),b64d=t=>decodeURIComponent(escape(atob(t.replace(/\s/g,""))));
+function cloudBackend(){
+  const rc=repoCfg();
+  if(rc){
+    const url="https://api.github.com/repos/"+rc.repo+"/contents/"+rc.path.split("/").map(encodeURIComponent).join("/");
+    const hd={Accept:"application/vnd.github+json",Authorization:"Bearer "+rc.token,"X-GitHub-Api-Version":"2022-11-28"};
+    return{kind:"repo",
+      async read(){
+        const r=await fetch(url+"?ref="+encodeURIComponent(rc.branch||"main")+"&t="+Date.now(),{headers:hd,cache:"no-store"});
+        if(r.status===404)return{missing:true,data:{homes:[],tombs:{}}};
+        if(r.status===401||r.status===403)throw new Error("GitHub refused the token");
+        if(!r.ok)throw new Error("read "+r.status);
+        const j=await r.json();let data;try{data=JSON.parse(b64d(j.content||""))}catch(e){data={homes:[],tombs:{}}}
+        return{data,sha:j.sha};
+      },
+      async write(payload,sha){
+        const body={message:"Tracker update "+new Date().toISOString().slice(0,16).replace("T"," "),content:b64e(JSON.stringify(payload,null,1)),branch:rc.branch||"main"};
+        if(sha)body.sha=sha;
+        const r=await fetch(url,{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},hd),body:JSON.stringify(body)});
+        if(r.status===409||r.status===422){const e=new Error("conflict");e.conflict=true;throw e}
+        if(r.status===401||r.status===403)throw new Error("GitHub refused the token (it needs Contents: read and write on this repo)");
+        if(!r.ok)throw new Error("save "+r.status);
+      }};
+  }
+  const id=localStorage.getItem(CKEY);
+  return{kind:"blob",
+    async read(){
+      const g=await fetch(CAPI+"/"+id,{headers:{Accept:"application/json"},cache:"no-store"});
+      if(g.status===404)return{gone:true};
+      if(!g.ok)throw new Error("read "+g.status);
+      return{data:await g.json()};
+    },
+    async write(payload){
+      const p=await fetch(CAPI+"/"+id,{method:"PUT",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(payload)});
+      if(!p.ok)throw new Error("save "+p.status);
+    }};
+}
 function cloudStatus(t){const e=$("#cloudMsg");if(e)e.textContent=t;$("#cloud").textContent=cloudId()?"Cloud sync: on":"Cloud sync"}
 function cloudPayload(){return{v:1,homes:homes,tombs:tombs,saved:new Date().toISOString()}}
 function mergeRemote(r){
@@ -725,11 +764,10 @@ async function cloudSync(push){
   if(cloudBusy){cloudAgain=cloudAgain||push;return}
   cloudBusy=true;
   try{
-    let remote=null;
-    const g=await fetch(CAPI+"/"+id,{headers:{Accept:"application/json"},cache:"no-store"});
-    if(g.status===404){cloudStatus("The shared data was not found (blobs expire after 75 days unused). Turn sync off and on to create a new one.");cloudBusy=false;return}
-    if(!g.ok)throw new Error("read "+g.status);
-    remote=await g.json();
+    const be=cloudBackend();
+    const rd=await be.read();
+    if(rd.gone){cloudStatus("The shared data was not found (blobs expire after 75 days unused). Turn sync off and on to create a new one.");cloudBusy=false;return}
+    const remote=rd.data||{homes:[],tombs:{}};if(rd.missing)push=true;
     const busyEditing=dragId||(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("aside"));
     const m=mergeRemote(remote);
     const before=JSON.stringify(homes.map(h=>[h.id,h._u||0]).sort());
@@ -739,11 +777,12 @@ async function cloudSync(push){
     if(changedLocal){homes=m.homes;tombs=m.tombs;lastSnap={};homes.forEach(h=>lastSnap[h.id]=sig(h));try{localStorage.setItem(LKEY,JSON.stringify(homes));localStorage.setItem(LKEY+".tomb",JSON.stringify(tombs))}catch(e){}if(selId&&!homes.find(h=>h.id===selId))selId=null;render();panel()}
     const rb=JSON.stringify((remote.homes||[]).map(h=>[h.id,h._u||0]).sort());
     if(push||rb!==after){
-      const p=await fetch(CAPI+"/"+id,{method:"PUT",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(cloudPayload())});
-      if(!p.ok)throw new Error("save "+p.status);
+      await be.write(cloudPayload(),rd.sha);
     }
     cloudStatus("Synced at "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}));
-  }catch(e){cloudStatus("Could not sync ("+(e&&e.message||e)+"). Will try again. Your changes are kept in this browser.")}
+  }catch(e){
+    if(e&&e.conflict){cloudBusy=false;setTimeout(()=>cloudSync(true),600);return}
+    cloudStatus("Could not sync ("+(e&&e.message||e)+"). Will try again. Your changes are kept in this browser.")}
   cloudBusy=false;
   if(cloudAgain){cloudAgain=false;setTimeout(()=>cloudSync(true),500)}
 }
@@ -760,12 +799,31 @@ function cloudLink(){return location.href.split("#")[0].split("?")[0]+"?sync="+c
 function drawCloud(){
   const b=$("#cloudBody");b.textContent="";
   const id=cloudId();
+  if(id==="repo"){
+    const rc=repoCfg();
+    b.append(el("div","sub","Sync is on. Your list is saved in "+rc.repo+" at "+rc.path+". On each other device, open this page, press Cloud sync and paste the same token once."));
+    const row=el("div");row.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px";
+    const now=el("button","btn","Sync now");now.onclick=()=>cloudSync(true);
+    const off=el("button","ghost","Disconnect this device");off.onclick=()=>{if(confirm("Remove the token from this device? Your data stays in this browser."))localStorage.removeItem(RKEY),drawCloud(),cloudStatus("")};
+    row.append(now,off);b.append(row);
+  }else if(!id){
+    b.append(el("div","sub","Save your list in a JSON file in your GitHub repo so every device shares it. Paste a GitHub token once on each device (stored only in this browser)."));
+    const f=(lab,val,type)=>{const l=el("label",null,lab);l.style.cssText="display:flex;flex-direction:column;gap:4px;font-size:13px;margin-top:8px";const i=document.createElement("input");i.type=type||"text";i.value=val||"";l.append(i);b.append(l);return i};
+    const ir=f("Repository","yashikakhurana/townhouse-planner"),ip=f("File path","data/homes.json"),it=f("GitHub token","","password");
+    const how=el("div","sub","Create one at github.com/settings/personal-access-tokens/new: Repository access = only this repo, Permissions = Contents: Read and write.");how.style.marginTop="6px";b.append(how);
+    const go0=el("button","btn","Connect");go0.style.marginTop="10px";
+    go0.onclick=()=>{const repo=ir.value.trim(),path=ip.value.trim().replace(/^\/+/,""),token=it.value.trim();
+      if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!path||!token){cloudStatus("Fill in the repository (owner/name), the file path and the token.");return}
+      localStorage.setItem(RKEY,JSON.stringify({repo,path,token,branch:"main"}));drawCloud();cloudStatus("Connecting...");cloudSync(true)};
+    b.append(go0);
+    b.append(el("div","sub","No GitHub token? You can use a free shared file instead, below."));
+  }
   if(!id){
     b.append(el("div","sub","Turn this on to keep the same list on every device. Your homes are stored as one small JSON file on a free public service (jsonblob.com). There is no sign-in, and anyone who has your link can read and change it, so only share it with yourself."));
     const go=el("button","btn","Turn on cloud sync");go.style.marginTop="10px";
     go.onclick=async()=>{go.disabled=true;cloudStatus("Creating the shared file...");try{await cloudEnable();cloudStatus("On.");drawCloud();cloudSync(false)}catch(e){go.disabled=false;cloudStatus("Could not turn on: "+(e&&e.message||e))}};
     b.append(go);
-  }else{
+  }else if(id!=="repo"){
     b.append(el("div","sub","Sync is on. Open this link on your phone (once) to use the same list there:"));
     const ta=document.createElement("textarea");ta.readOnly=true;ta.rows=2;ta.value=cloudLink();ta.style.cssText="width:100%;margin:8px 0";ta.onfocus=()=>ta.select();b.append(ta);
     const row=el("div");row.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
