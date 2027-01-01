@@ -92,9 +92,10 @@ input,textarea,select{padding:9px 12px;border:1px solid var(--bd);border-radius:
 <div class="sub" style="margin:6px 0 10px">A page here cannot open realtor.ca itself, so your own browser does the reading. One-time setup: drag the button below to your bookmarks bar (or copy its code into a new bookmark's URL).</div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><a id="synBm" class="btn" style="text-decoration:none;cursor:grab" draggable="true">Copy listing to tracker</a><button class="ghost" id="synCopyCode">Copy bookmark code</button><span class="sub" id="synCodeMsg"></span></div>
 <ol class="sub" style="margin:0 0 10px;padding-left:18px;line-height:1.6"><li>Open a listing on realtor.ca and click the bookmark. It copies that listing's details.</li><li>Come back here and paste into the box (one per line, so you can do several homes in a row).</li><li>Press Review changes. You approve each price or detail change before it is saved.</li></ol>
+<div class="sub" id="synHelpMsg" style="margin-bottom:6px"></div>
 <textarea id="synTxt" rows="4" placeholder="Paste copied listings here (they start with TTRK1:)" style="width:100%"></textarea>
 <div id="synErr" class="sub" style="min-height:18px;margin-top:6px"></div>
-<div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap"><button class="ghost" id="synJson">Show my data as JSON</button><button class="btn" id="synGo">Review changes</button></div>
+<div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap"><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="synJson">Show my data as JSON</button><button class="ghost" id="synHelper">Sync via helper</button></span><button class="btn" id="synGo">Review changes</button></div>
 <textarea id="synOut" rows="6" hidden readonly style="width:100%;margin-top:8px;font-family:ui-monospace,monospace;font-size:11px"></textarea></div></div>
 <div id="refBox" hidden style="position:fixed;inset:0;background:rgba(24,14,48,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-label="Refresh listings" style="background:var(--card);border-radius:16px;padding:20px;width:min(680px,100%);max-height:90vh;overflow:auto"><div class="row"><h2 style="margin:0;font-size:18px">Refresh listings</h2><button class="ghost" id="refClose">Close</button></div><div class="sub" id="refSub" style="margin:6px 0 12px"></div><div id="refBody"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ghost" id="refStop" hidden>Stop</button><button class="btn" id="refApply" hidden>Apply selected</button></div></div></div>
 <div id="expBox" hidden style="position:fixed;inset:0;background:rgba(24,14,48,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-label="Export PDF" style="background:var(--card);border-radius:16px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto"><div class="row"><h2 style="margin:0;font-size:18px">Export to PDF</h2><button class="ghost" id="expClose">Close</button></div><div class="sub" style="margin:6px 0 12px">Choose which homes to include. The file is sorted by priority.</div><div id="expBody"></div><div id="expErr" class="sub" style="min-height:18px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn" id="expGo">Download</button></div></div></div>
@@ -636,6 +637,9 @@ $("#synGo").onclick=()=>{
   const err=$("#synErr");err.textContent="";
   const lines=$("#synTxt").value.split(/\s+/).map(x=>x.trim()).filter(x=>x.startsWith("TTRK1:"));
   if(!lines.length){err.textContent="Nothing to read yet. Paste what the bookmark copied (it starts with TTRK1:).";return}
+  processTokens(lines);
+};
+function processTokens(lines){
   const results=[],unmatched=[];
   lines.forEach(l=>{
     let rec;try{rec=JSON.parse(decodeURIComponent(escape(atob(l.slice(6)))))}catch(e){unmatched.push("(unreadable paste)");return}
@@ -651,6 +655,35 @@ $("#synGo").onclick=()=>{
   refBox.hidden=false;$("#refBody").textContent="";$("#refStop").hidden=true;
   showRefResults(results,[],[]);unmatched.forEach(u=>{const d=el("div","sub","No matching tile for: "+u);d.style.marginTop="6px";$("#refBody").append(d)});
   $("#refSub").textContent="Read straight from the realtor.ca pages you copied. Tick what you want to save. "+(unmatched.length?"Some pages did not match a tile (listed below as not found).":"");
+}
+/* local helper (tools/sync_server.py) */
+const HELPER="http://127.0.0.1:8765";
+$("#synHelper").onclick=async()=>{
+  const m=$("#synHelpMsg"),btn=$("#synHelper");
+  m.textContent="Looking for the helper on this computer...";
+  const withLink=homes.filter(h=>h.url&&h.col!=="done");
+  if(!withLink.length){m.textContent="No active tiles have a saved realtor.ca link yet.";return}
+  try{
+    const pr=await fetch(HELPER+"/ping");if(!pr.ok)throw new Error("ping "+pr.status);
+  }catch(e){
+    m.textContent="Could not reach the helper. Start it with: python3 sync_server.py (in the tools folder). It only works from the GitHub Pages copy of the tracker, not inside claude.ai, which blocks calls to your computer.";return}
+  btn.disabled=true;
+  try{
+    const r=await fetch(HELPER+"/sync",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(withLink.map(h=>({addr:h.addr,url:h.url,col:h.col})))});
+    const {job}=await r.json();if(!job)throw new Error("no job");
+    for(;;){
+      await new Promise(x=>setTimeout(x,2000));
+      const j=await (await fetch(HELPER+"/status/"+job)).json();
+      if(j.state==="error")throw new Error(j.error||"helper error");
+      m.textContent=j.state==="done"?"Finished reading pages.":"Reading "+(j.done+1)+" of "+j.total+": "+(j.current||"");
+      if(j.state==="done"){
+        btn.disabled=false;
+        if(!j.lines.length){m.textContent="The helper could not read any pages"+(j.failed.length?" ("+j.failed.join("; ")+")":"")+". Check its browser window.";return}
+        if(j.failed.length)$("#synErr").textContent="Could not read: "+j.failed.join("; ");
+        processTokens(j.lines);return;
+      }
+    }
+  }catch(e){btn.disabled=false;m.textContent="Helper problem: "+(e&&e.message||e)}
 };
 
 render();
