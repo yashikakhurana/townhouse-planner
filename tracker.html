@@ -94,7 +94,7 @@ input,textarea,select{padding:9px 12px;border:1px solid var(--bd);border-radius:
 <script>
 const PRI={high:["High priority","#ffd9e0","#8a1030"],med:["Medium priority","#fff0c2","#6b4500"],low:["Low priority","#e3e2e7","#312f33"]};const PRK={high:1,med:2,low:3};
 const STAGES=[["watch","Watching","#9a98a0"],["short","Shortlisted","#764edd"],["tovisit","To visit","#2a7f9e"],["visit","Visited","#b26100"],["offer","Offer","#455fe7"],["done","Sold or passed","#008865"]];
-let showPlaces=true,sortMode="manual",expSel=new Set(),view="board",mapStages=new Set(["short","tovisit","visit","offer"]),db=null,homes=[],selId=null,dragId=null,loaded=false;
+let expFmt="full",expNotes=false,showPlaces=true,sortMode="manual",expSel=new Set(),view="board",mapStages=new Set(["short","tovisit","visit","offer"]),db=null,homes=[],selId=null,dragId=null,loaded=false;
 const $=s=>document.querySelector(s);
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 const money=n=>n?"$"+Number(n).toLocaleString("en-CA"):"$–";
@@ -357,11 +357,13 @@ function makePdf(pages){
   pages.forEach(items=>{
     let c="";
     items.forEach(it=>{
+      if(it.link)return;
       if(it.line)c+=`0.75 G 0.5 w ${it.line[0]} ${it.line[1]} m ${it.line[2]} ${it.line[3]} l S\n`;
       else c+=`BT /${it.bold?"F2":"F1"} ${it.size||9} Tf ${it.gray!=null?it.gray+" g":"0 g"} ${it.x} ${it.y} Td (${esc(it.text)}) Tj ET\n`;
     });
     const cid=add(`<< /Length ${c.length} >>\nstream\n${c}endstream`);
-    kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${cid} 0 R >>`));
+    const ann=items.filter(it=>it.link).map(it=>add(`<< /Type /Annot /Subtype /Link /Rect [${it.link.x} ${it.link.y} ${it.link.x+it.link.w} ${it.link.y+it.link.h}] /Border [0 0 0] /A << /S /URI /URI (${esc(it.link.url)}) >> >>`));
+    kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${cid} 0 R${ann.length?" /Annots ["+ann.map(a=>a+" 0 R").join(" ")+"]":""} >>`));
   });
   objs[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+" 0 R").join(" ")}] /Count ${kids.length} >>`;
   let out="%PDF-1.4\n";const offs=[];
@@ -374,6 +376,35 @@ function makePdf(pages){
 const asc=t=>String(t==null?"":t).replace(/\s*\u00b7\s*/g,", ").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,"-").replace(/[^\x20-\x7e]/g,"");
 const cut=(t,n)=>{t=asc(t);return t.length>n?t.slice(0,n-1)+"...":t};
 function wrap(t,n){const w=asc(t).split(/\s+/).filter(Boolean),L=[];let c="";w.forEach(x=>{if((c+" "+x).trim().length>n){if(c)L.push(c);c=x}else c=(c+" "+x).trim()});if(c)L.push(c);return L}
+function cleanPdfFor(list,withNotes){
+  const pages=[];let cur=[],y=560;
+  const newPage=()=>{pages.push(cur);cur=[];y=560};
+  const text=(x,size,t,bold,gray)=>cur.push({x,y,size,text:t,bold,gray});
+  const cols=[[36,"#"],[56,"Address"],[200,"Asking price"],[270,"Details"],[440,"Open house"],[530,"MLS"],[600,"Listing"]];
+  const header=()=>{cols.forEach(([x,h])=>text(x,9,h,true,0.3));y-=5;cur.push({line:[36,y,756,y]});y-=14};
+  const need=h=>{if(y-h<50){newPage();header()}};
+  text(36,20,"Homes I would like to see",true);y-=18;
+  text(36,9,"Prepared "+new Date().toISOString().slice(0,10)+". "+list.length+" homes. Prices are asking prices and may have changed.",false,0.35);y-=24;
+  header();
+  list.forEach((h,i)=>{
+    const notes=withNotes&&h.note?wrap(h.note,125).slice(0,3):[];
+    need(20+notes.length*11);
+    const mls=(String(h.note||"").match(/\bR\d{7}\b/)||[""])[0];
+    text(36,10,String(i+1));
+    text(56,10,cut(h.addr||"New listing",24),true);
+    text(200,10,h.price?money(h.price):"?");
+    text(270,9,cut(h.beds,36));
+    text(440,9,cut(h.oh||"-",16));
+    text(530,9,mls||"-");
+    if(h.url&&/^https:\/\//.test(h.url)){text(600,9,"View listing",false,0.1);cur.push({link:{x:598,y:y-2,w:70,h:12,url:h.url}})}else text(600,9,"-");
+    y-=15;
+    if(h.area){text(56,8,cut(h.area,40),false,0.45);y-=11}
+    notes.forEach(n=>{text(56,8,n,false,0.4);y-=11});
+    y-=6;
+  });
+  pages.push(cur);
+  return makePdf(pages);
+}
 function pdfFor(list){
   const pages=[];let cur=[],y=560;
   const newPage=()=>{pages.push(cur);cur=[];y=560};
@@ -396,13 +427,23 @@ function pdfFor(list){
   return makePdf(pages);
 }
 function openExport(){
-  expSel=new Set(homes.filter(h=>h.col==="short").map(h=>h.id));
+  expSel=new Set(homes.filter(h=>h.col==="tovisit").map(h=>h.id));
   drawExport();$("#expBox").hidden=false;
 }
 function drawExport(){
   const box=$("#expBody");box.textContent="";
+  const fm=el("div","chips");fm.style.marginBottom="10px";
+  [["full","Full (my copy)"],["clean","Clean (to send to my realtor)"]].forEach(([k,t])=>{const b=el("button","chip"+(expFmt===k?" on":""),t);b.onclick=()=>{expFmt=k;drawExport()};fm.append(b)});
+  box.append(fm);
+  if(expFmt==="clean"){
+    const nl=el("label");nl.style.cssText="flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:13px;margin-bottom:10px";
+    const nc=document.createElement("input");nc.type="checkbox";nc.checked=expNotes;nc.style.width="auto";nc.onchange=()=>{expNotes=nc.checked};
+    nl.append(nc,"Include my notes (off by default, since notes can be private)");box.append(nl);
+    const ex=el("div","sub","Clean version: address, price, details, open house, MLS number and a link. No scores, priorities or stages.");ex.style.marginBottom="10px";box.append(ex);
+  }
   const q=el("div","chips");
   const mkc=(t,fn)=>{const b=el("button","chip",t);b.onclick=()=>{fn();drawExport()};q.append(b)};
+  mkc("To visit only",()=>expSel=new Set(homes.filter(h=>h.col==="tovisit").map(h=>h.id)));
   mkc("Shortlisted",()=>expSel=new Set(homes.filter(h=>h.col==="short").map(h=>h.id)));
   mkc("Shortlisted, to visit, visited",()=>expSel=new Set(homes.filter(h=>h.col==="short"||h.col==="tovisit"||h.col==="visit").map(h=>h.id)));
   mkc("High + medium priority",()=>expSel=new Set(homes.filter(h=>h.pri==="high"||h.pri==="med").map(h=>h.id)));
@@ -429,11 +470,11 @@ $("#export").onclick=openExport;
 $("#expClose").onclick=()=>{$("#expBox").hidden=true};
 $("#expGo").onclick=async()=>{
   const list=homes.filter(h=>expSel.has(h.id)).sort((a,c)=>(PRK[a.pri]||9)-(PRK[c.pri]||9)||(a.ord||0)-(c.ord||0));
-  const data=pdfFor(list);
+  const data=expFmt==="clean"?cleanPdfFor(list,expNotes):pdfFor(list);
   try{
     const d=(window.claude&&window.claude.use)?await window.claude.use("downloads"):null;
-    if(!d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/pdf"}));a.download="home-tracker.pdf";document.body.append(a);a.click();a.remove();$("#expBox").hidden=true;return}
-    await d.save({filename:"home-tracker.pdf",data});
+    if(!d){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/pdf"}));a.download=expFmt==="clean"?"homes-to-view.pdf":"home-tracker.pdf";document.body.append(a);a.click();a.remove();$("#expBox").hidden=true;return}
+    await d.save({filename:expFmt==="clean"?"homes-to-view.pdf":"home-tracker.pdf",data});
     $("#expBox").hidden=true;
   }catch(e){if(!(e&&e.code==="declined"))$("#expErr").textContent="Could not save the file ("+(e&&(e.code||e.message)||"error")+")."}
 };
