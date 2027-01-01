@@ -818,10 +818,10 @@ function drawCloud(){
     b.append(go0);
     
   }
-  if(false){
-    b.append(el("div","sub","Turn this on to keep the same list on every device. Your homes are stored as one small JSON file on a free public service (jsonblob.com). There is no sign-in, and anyone who has your link can read and change it, so only share it with yourself."));
+  if(!id){
+    b.append(el("div","sub","Or, with no token: turn this on to keep the same list on every device. Your homes are stored as one small JSON file on a free public service (jsonblob.com). There is no sign-in, and anyone who has your link can read and change it, so only share it with yourself."));
     const go=el("button","btn","Turn on cloud sync");go.style.marginTop="10px";
-    go.onclick=async()=>{go.disabled=true;cloudStatus("Creating the shared file...");try{await cloudEnable();cloudStatus("On.");drawCloud();cloudSync(false)}catch(e){go.disabled=false;cloudStatus("Could not turn on: "+(e&&e.message||e))}};
+    go.onclick=async()=>{go.disabled=true;cloudStatus("Creating the shared file...");try{await cloudEnable();cloudStatus("On.");drawCloud();cloudSync(false)}catch(e){go.disabled=false;cloudStatus(e instanceof TypeError?"Could not reach jsonblob.com from this browser (blocked or offline). An ad or tracker blocker, a VPN, or the service being down can cause this. Try turning off blockers for this page, or use the GitHub option above.":"Could not turn on: "+(e&&e.message||e))}};
     b.append(go);
   }else if(id!=="repo"){
     b.append(el("div","sub","Sync is on. Open this link on your phone (once) to use the same list there:"));
