@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Home search tracker</title>
 <style>
+#cloudBox[hidden]{display:none!important}
 #synBox[hidden],#refBox[hidden]{display:none!important}
 :root{color-scheme:light;--ink:#180e30;--mute:#5b5270;--line:#e3e2e7;--bg:#f7f6fb;--col:#efedf2;--card:#fff;--acc:#764edd;--accd:#5939a8;--soft:#f5ecff;--soft2:#3e2976;--bd:#9a98a0}
 *{box-sizing:border-box}
@@ -80,6 +81,7 @@ input,textarea,select{padding:9px 12px;border:1px solid var(--bd);border-radius:
     <div class="seg" role="group" aria-label="View"><button id="vBoard" class="on">Board</button><button id="vMap">Map</button></div>
     <a href="index.html">Planner</a><a href="listings.html">Listings</a><a href="shortlist.html">Shortlist</a><a class="on" href="tracker.html">Tracker</a>
     <button class="ghost" id="sort">Sort: manual</button>
+    <button class="ghost" id="cloud" hidden>Cloud sync</button>
     <button class="ghost" id="sync">Sync from realtor.ca</button>
     <button class="ghost" id="refresh" hidden>Refresh with Claude</button>
     <button class="ghost" id="export">Export PDF</button>
@@ -88,6 +90,7 @@ input,textarea,select{padding:9px 12px;border:1px solid var(--bd);border-radius:
   </nav>
 </header>
 <div id="msg">Drag a tile to change its stage or reorder it. Click a tile to edit it. Changes save automatically.</div>
+<div id="cloudBox" hidden style="position:fixed;inset:0;background:rgba(24,14,48,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-label="Cloud sync" style="background:var(--card);border-radius:16px;padding:20px;width:min(520px,100%);max-height:90vh;overflow:auto"><div class="row"><h2 style="margin:0;font-size:18px">Cloud sync</h2><button class="ghost" id="cloudClose">Close</button></div><div id="cloudBody" style="margin-top:10px"></div><div class="sub" id="cloudMsg" style="margin-top:10px;min-height:18px"></div></div></div>
 <div id="synBox" hidden style="position:fixed;inset:0;background:rgba(24,14,48,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-label="Sync from realtor.ca" style="background:var(--card);border-radius:16px;padding:20px;width:min(640px,100%);max-height:90vh;overflow:auto"><div class="row"><h2 style="margin:0;font-size:18px">Sync from realtor.ca</h2><button class="ghost" id="synClose">Close</button></div>
 <div class="sub" style="margin:6px 0 10px">A page here cannot open realtor.ca itself, so your own browser does the reading. One-time setup: drag the button below to your bookmarks bar (or copy its code into a new bookmark's URL).</div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><a id="synBm" class="btn" style="text-decoration:none;cursor:grab" draggable="true">Copy listing to tracker</a><button class="ghost" id="synCopyCode">Copy bookmark code</button><span class="sub" id="synCodeMsg"></span></div>
@@ -113,7 +116,14 @@ function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const money=n=>n?"$"+Number(n).toLocaleString("en-CA"):"$–";
 const SEED=[{"addr": "60-8438 207A St", "area": "Willoughby Heights", "beds": "2 bd + den · 2.5 ba · 1,264 sq ft", "col": "watch", "lat": 49.1558, "lng": -122.6485, "note": "MLS R3188078. York by Mosaic. No rental restrictions. Map position estimated.", "oh": "", "ord": 1, "pri": "", "price": 734900, "score": 36, "tag": "", "url": "", "visited": false, "id": "n01"}, {"addr": "3-6651 203 St", "area": "Willoughby Heights", "beds": "3 bd · 1,525 sq ft", "col": "watch", "lat": 49.12363, "lng": -122.6607, "note": "MLS R3185019, from an earlier realtor.ca check. Baths and strata not confirmed.", "oh": "", "ord": 2, "pri": "", "price": 719900, "score": 66, "tag": "", "url": "", "visited": false, "id": "n02"}, {"addr": "5-6450 199 St", "area": "Willoughby Heights", "beds": "3 bd · 3 ba · 1,307 sq ft", "col": "watch", "lat": 49.11975, "lng": -122.67035, "note": "MLS R3179742. Corner unit, tandem underground garage. Built 2002. Strata not found.", "oh": "", "ord": 3, "pri": "", "price": 719000, "score": 51, "tag": "", "url": "", "visited": false, "id": "n03"}, {"addr": "78-20760 Duncan Way", "area": "Langley City", "beds": "3 bd · 3 ba · 1,597 sq ft", "col": "watch", "lat": 49.10699, "lng": -122.64956, "note": "MLS R3182136. Strata $492.30/mo. Built 2004.", "oh": "", "ord": 4, "pri": "", "price": 739900, "score": 65, "tag": "", "url": "https://www.realtor.ca/real-estate/30490448/78-20760-duncan-way-langley", "visited": false, "id": "n04"}, {"addr": "6-6651 203 St", "area": "Willoughby Heights", "beds": "3 bd · 2.5 ba · 1,343 sq ft", "col": "watch", "lat": 49.12363, "lng": -122.6607, "note": "Strata $353.10/mo. Built 2003. Double garage.", "oh": "", "ord": 5, "pri": "", "price": 675000, "score": 71, "tag": "", "url": "", "visited": false, "id": "n05"}, {"addr": "16-20771 Duncan Way", "area": "Langley City", "beds": "3 bd · 3 ba · 1,460 sq ft", "col": "watch", "lat": 49.10699, "lng": -122.64956, "note": "MLS R3176281. Strata $445/mo. Built 2004. 2 parking.", "oh": "", "ord": 6, "pri": "", "price": 738500, "score": 59, "tag": "", "url": "", "visited": false, "id": "n06"}, {"addr": "51-4967 220 St", "area": "Murrayville", "beds": "3 bd · 3 ba · 1,337 sq ft", "col": "watch", "lat": 49.0975, "lng": -122.6262, "note": "MLS R3158909. Strata $381.68/mo. Built 2014. Sites show different prices ($749,900 to $799,900), so confirm.", "oh": "", "ord": 7, "pri": "", "price": 749900, "score": 44, "tag": "", "url": "", "visited": false, "id": "n07"}, {"addr": "8-8039 197 St", "area": "Willoughby Heights", "beds": "3 bd · 3 ba · 1,461 sq ft", "col": "watch", "lat": 49.1495, "lng": -122.668, "note": "MLS R3188859. Strata $276/mo. 2 parking. Showhome open at 8039 197 St. Map position estimated.", "oh": "", "ord": 8, "pri": "", "price": 799900, "score": 0, "tag": "New build", "url": "", "visited": false, "id": "n08"}, {"addr": "43-7960 197 St", "area": "Willoughby Heights", "beds": "4 bd · 3 ba · 1,409 sq ft", "col": "watch", "lat": 49.148, "lng": -122.67, "note": "Covent Park by Lanstone Homes. MLS R3187517. Strata $262/mo. 2-car garage. Map position estimated.", "oh": "", "ord": 9, "pri": "", "price": 849900, "score": 0, "tag": "New build", "url": "", "visited": false, "id": "n09"}, {"addr": "31-6887 204A St", "area": "Willoughby Heights", "beds": "4 bd · 3 ba · 1,426 sq ft", "col": "watch", "lat": 49.1258, "lng": -122.6555, "note": "MLS R3123832. Strata $220/mo. Double garage. First listed May 2026, so check it is still active. Map position estimated.", "oh": "", "ord": 10, "pri": "", "price": 859900, "score": 0, "tag": "New build", "url": "", "visited": false, "id": "n10"}, {"addr": "107-5330 198 St", "area": "Langley City", "beds": "3 bd · 3 ba · 1,364 sq ft", "col": "watch", "lat": 49.1015, "lng": -122.6665, "note": "Strata $513/mo. Map position estimated.", "oh": "", "ord": 11, "pri": "", "price": 699900, "score": 63, "tag": "New build", "url": "", "visited": false, "id": "n11"}, {"addr": "70-20350 68 Ave", "area": "Willoughby Heights", "beds": "3 bd · 2.5 ba · 1,504 sq ft", "col": "watch", "lat": 49.125, "lng": -122.6585, "note": "MLS R3165754. Strata $368/mo. Built 2005. Visited Dec 20.", "oh": "", "ord": 12, "pri": "", "price": 749000, "score": 61, "tag": "", "url": "", "visited": true, "id": "n12"}, {"addr": "96-20498 82 Ave", "area": "Willoughby Heights", "beds": "3 bd · 2.5 ba · 1,441 sq ft", "col": "watch", "lat": 49.14836, "lng": -122.65489, "note": "MLS R3181614. Strata $213/mo. Built 2018. Visited Dec 20.", "oh": "", "ord": 13, "pri": "", "price": 759900, "score": 61, "tag": "", "url": "", "visited": true, "id": "n13"}, {"addr": "27-19752 55A Ave", "area": "Langley City", "beds": "3 bd · 3 ba · 1,514 sq ft", "col": "watch", "lat": 49.10307, "lng": -122.67569, "note": "MLS R3188174. Strata $471/mo. Built 2014. Visited Dec 20.", "oh": "", "ord": 14, "pri": "", "price": 699990, "score": 69, "tag": "", "url": "https://www.realtor.ca/real-estate/30573059/27-19752-55a-avenue-langley", "visited": true, "id": "n14"}, {"addr": "72-6450 199 St", "area": "Willoughby Heights", "beds": "3 bd · 4 ba · 1,818 sq ft", "col": "watch", "lat": 49.11975, "lng": -122.67035, "note": "MLS R3170960. Double garage. Built 2002. One site also shows $809,500, so it may be a price drop.", "oh": "", "ord": 15, "pri": "", "price": 745000, "score": 66, "tag": "", "url": "", "visited": false, "id": "n15"}];
 const LKEY="townhouse.tracker.v2";
-function persist(){try{localStorage.setItem(LKEY,JSON.stringify(homes))}catch(e){}}
+let lastSnap={},tombs={},cloudTimer=null;
+const sig=h=>JSON.stringify(Object.assign({},h,{_u:0}));
+function snapInit(){lastSnap={};homes.forEach(h=>lastSnap[h.id]=sig(h));try{tombs=JSON.parse(localStorage.getItem(LKEY+".tomb")||"{}")}catch(e){tombs={}}}
+function stamp(){const now=Date.now(),ids=new Set();
+  homes.forEach(h=>{ids.add(h.id);if(lastSnap[h.id]!==sig(h)){h._u=now;lastSnap[h.id]=sig(h);delete tombs[h.id]}});
+  Object.keys(lastSnap).forEach(id=>{if(!ids.has(id)){tombs[id]=now;delete lastSnap[id]}});
+  try{localStorage.setItem(LKEY+".tomb",JSON.stringify(tombs))}catch(e){}}
+function persist(){if(!db)stamp();try{localStorage.setItem(LKEY,JSON.stringify(homes))}catch(e){}if(!db&&cloudId())cloudSoon()}
 function loadLocal(){try{const r=localStorage.getItem(LKEY);if(r){const a=JSON.parse(r);if(Array.isArray(a))return a}}catch(e){}return JSON.parse(JSON.stringify(SEED))}
 function save(id,patch){
   const h=homes.find(x=>x.id===id);if(h)Object.assign(h,patch);
@@ -694,10 +704,90 @@ $("#synHelper").onclick=async()=>{
   }catch(e){btn.disabled=false;m.textContent="Helper problem: "+(e&&e.message||e)}
 };
 
+/* ---- Cloud sync for the standalone copy: a shared JSON blob (jsonblob.com), no sign-in ---- */
+const CKEY="townhouse.sync.id",CAPI="https://jsonblob.com/api/jsonBlob";
+function cloudId(){try{return localStorage.getItem(CKEY)||""}catch(e){return ""}}
+function cloudStatus(t){const e=$("#cloudMsg");if(e)e.textContent=t;$("#cloud").textContent=cloudId()?"Cloud sync: on":"Cloud sync"}
+function cloudPayload(){return{v:1,homes:homes,tombs:tombs,saved:new Date().toISOString()}}
+function mergeRemote(r){
+  const remoteHomes=Array.isArray(r&&r.homes)?r.homes:[],rt=(r&&r.tombs)||{};
+  const by={};
+  homes.forEach(h=>by[h.id]=h);
+  remoteHomes.forEach(h=>{if(!h||!h.id)return;const l=by[h.id];if(!l||(h._u||0)>(l._u||0))by[h.id]=h});
+  const allT=Object.assign({},rt);Object.keys(tombs).forEach(id=>{allT[id]=Math.max(allT[id]||0,tombs[id])});
+  const out=[];Object.keys(by).forEach(id=>{const h=by[id];if(allT[id]&&allT[id]>=(h._u||0))return;out.push(h)});
+  const keep={};Object.keys(allT).forEach(id=>{if(!out.find(h=>h.id===id))keep[id]=allT[id]});
+  return{homes:out,tombs:keep};
+}
+let cloudBusy=false,cloudAgain=false;
+async function cloudSync(push){
+  const id=cloudId();if(!id||db)return;
+  if(cloudBusy){cloudAgain=cloudAgain||push;return}
+  cloudBusy=true;
+  try{
+    let remote=null;
+    const g=await fetch(CAPI+"/"+id,{headers:{Accept:"application/json"},cache:"no-store"});
+    if(g.status===404){cloudStatus("The shared data was not found (blobs expire after 75 days unused). Turn sync off and on to create a new one.");cloudBusy=false;return}
+    if(!g.ok)throw new Error("read "+g.status);
+    remote=await g.json();
+    const busyEditing=dragId||(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("aside"));
+    const m=mergeRemote(remote);
+    const before=JSON.stringify(homes.map(h=>[h.id,h._u||0]).sort());
+    const after=JSON.stringify(m.homes.map(h=>[h.id,h._u||0]).sort());
+    const changedLocal=before!==after;
+    if(changedLocal&&busyEditing){cloudBusy=false;setTimeout(()=>cloudSync(push),4000);return}
+    if(changedLocal){homes=m.homes;tombs=m.tombs;lastSnap={};homes.forEach(h=>lastSnap[h.id]=sig(h));try{localStorage.setItem(LKEY,JSON.stringify(homes));localStorage.setItem(LKEY+".tomb",JSON.stringify(tombs))}catch(e){}if(selId&&!homes.find(h=>h.id===selId))selId=null;render();panel()}
+    const rb=JSON.stringify((remote.homes||[]).map(h=>[h.id,h._u||0]).sort());
+    if(push||rb!==after){
+      const p=await fetch(CAPI+"/"+id,{method:"PUT",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(cloudPayload())});
+      if(!p.ok)throw new Error("save "+p.status);
+    }
+    cloudStatus("Synced at "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}));
+  }catch(e){cloudStatus("Could not sync ("+(e&&e.message||e)+"). Will try again. Your changes are kept in this browser.")}
+  cloudBusy=false;
+  if(cloudAgain){cloudAgain=false;setTimeout(()=>cloudSync(true),500)}
+}
+function cloudSoon(){clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>cloudSync(true),1500)}
+async function cloudEnable(){
+  const r=await fetch(CAPI,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(cloudPayload())});
+  if(!r.ok)throw new Error("create "+r.status);
+  const loc=r.headers.get("Location")||r.headers.get("location")||"";
+  const id=loc.split("/").pop();
+  if(!id)throw new Error("the service did not return an id to this page");
+  localStorage.setItem(CKEY,id);return id;
+}
+function cloudLink(){return location.href.split("#")[0].split("?")[0]+"?sync="+cloudId()}
+function drawCloud(){
+  const b=$("#cloudBody");b.textContent="";
+  const id=cloudId();
+  if(!id){
+    b.append(el("div","sub","Turn this on to keep the same list on every device. Your homes are stored as one small JSON file on a free public service (jsonblob.com). There is no sign-in, and anyone who has your link can read and change it, so only share it with yourself."));
+    const go=el("button","btn","Turn on cloud sync");go.style.marginTop="10px";
+    go.onclick=async()=>{go.disabled=true;cloudStatus("Creating the shared file...");try{await cloudEnable();cloudStatus("On.");drawCloud();cloudSync(false)}catch(e){go.disabled=false;cloudStatus("Could not turn on: "+(e&&e.message||e))}};
+    b.append(go);
+  }else{
+    b.append(el("div","sub","Sync is on. Open this link on your phone (once) to use the same list there:"));
+    const ta=document.createElement("textarea");ta.readOnly=true;ta.rows=2;ta.value=cloudLink();ta.style.cssText="width:100%;margin:8px 0";ta.onfocus=()=>ta.select();b.append(ta);
+    const row=el("div");row.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+    const cp=el("button","btn","Copy link");cp.onclick=async()=>{try{await navigator.clipboard.writeText(ta.value);cloudStatus("Link copied.")}catch(e){ta.select();cloudStatus("Select and copy the link.")}};
+    const now=el("button","ghost","Sync now");now.onclick=()=>cloudSync(true);
+    const off=el("button","ghost","Turn off");off.onclick=()=>{if(confirm("Stop syncing on this device? Your data stays in this browser."))localStorage.removeItem(CKEY),drawCloud(),cloudStatus("")};
+    row.append(cp,now,off);b.append(row);
+  }
+}
+$("#cloud").onclick=()=>{$("#cloudBox").hidden=false;drawCloud();cloudStatus(cloudId()?"":"")};
+$("#cloudClose").onclick=()=>{$("#cloudBox").hidden=true};
+function cloudStart(){
+  try{const q=new URLSearchParams(location.search).get("sync");if(q&&/^[A-Za-z0-9_-]{8,64}$/.test(q)){localStorage.setItem(CKEY,q);history.replaceState(null,"",location.pathname)}}catch(e){}
+  cloudStatus("");if(!cloudId())return;
+  cloudSync(false);setInterval(()=>{if(document.visibilityState==="visible")cloudSync(false)},45000);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")cloudSync(false)});
+}
+
 render();
 (async()=>{
   try{db=await claude.use("db")}catch(e){db=null}
-  if(!db){homes=loadLocal();render();$("#sub").textContent=homes.length+" homes tracked (saved in this browser only)";note("Your changes are saved in this browser only. Drag a tile to change its stage. Click a tile to edit it.");return}
+  if(!db){homes=loadLocal();snapInit();$("#cloud").hidden=false;render();cloudStart();$("#sub").textContent=homes.length+" homes tracked (saved in this browser only)";note("Your changes are saved in this browser only. Drag a tile to change its stage. Click a tile to edit it.");return}
   const t=setTimeout(()=>{if(!loaded)note("Still loading your saved homes")},10000);
   db.collection("homes").onSnapshot(snap=>{
     loaded=true;clearTimeout(t);
