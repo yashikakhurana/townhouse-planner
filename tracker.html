@@ -816,9 +816,9 @@ function drawCloud(){
       if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!path||!token){cloudStatus("Fill in the repository (owner/name), the file path and the token.");return}
       localStorage.setItem(RKEY,JSON.stringify({repo,path,token,branch:"main"}));drawCloud();cloudStatus("Connecting...");cloudSync(true)};
     b.append(go0);
-    b.append(el("div","sub","No GitHub token? You can use a free shared file instead, below."));
+    
   }
-  if(!id){
+  if(false){
     b.append(el("div","sub","Turn this on to keep the same list on every device. Your homes are stored as one small JSON file on a free public service (jsonblob.com). There is no sign-in, and anyone who has your link can read and change it, so only share it with yourself."));
     const go=el("button","btn","Turn on cloud sync");go.style.marginTop="10px";
     go.onclick=async()=>{go.disabled=true;cloudStatus("Creating the shared file...");try{await cloudEnable();cloudStatus("On.");drawCloud();cloudSync(false)}catch(e){go.disabled=false;cloudStatus("Could not turn on: "+(e&&e.message||e))}};
