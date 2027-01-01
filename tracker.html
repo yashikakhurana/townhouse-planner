@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Home search tracker</title>
 <style>
+#refBox[hidden]{display:none!important}
 :root{color-scheme:light;--ink:#180e30;--mute:#5b5270;--line:#e3e2e7;--bg:#f7f6fb;--col:#efedf2;--card:#fff;--acc:#764edd;--accd:#5939a8;--soft:#f5ecff;--soft2:#3e2976;--bd:#9a98a0}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;display:flex;flex-direction:column}
@@ -67,7 +68,7 @@ input,textarea,select{padding:9px 12px;border:1px solid var(--bd);border-radius:
 .chip{border:1px solid var(--bd);background:transparent;border-radius:14px;padding:5px 11px;font-size:12px;font-weight:600}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .del{border:1px solid #c52d4f;color:#c52d4f;background:transparent;border-radius:24px;padding:9px;font-size:13px;font-weight:600;margin-top:auto}
-#expBox[hidden]{display:none!important}
+#refBox[hidden],#expBox[hidden]{display:none!important}
 #msg{padding:10px 28px;font-size:13px;color:var(--mute)}
 @media(max-width:760px){aside{position:fixed;inset:0;flex:none;z-index:5}}
 </style>
@@ -79,12 +80,14 @@ input,textarea,select{padding:9px 12px;border:1px solid var(--bd);border-radius:
     <div class="seg" role="group" aria-label="View"><button id="vBoard" class="on">Board</button><button id="vMap">Map</button></div>
     <a href="index.html">Planner</a><a href="listings.html">Listings</a><a href="shortlist.html">Shortlist</a><a class="on" href="tracker.html">Tracker</a>
     <button class="ghost" id="sort">Sort: manual</button>
+    <button class="ghost" id="refresh" hidden>Refresh listings</button>
     <button class="ghost" id="export">Export PDF</button>
     <form id="linkForm" style="display:flex;gap:6px"><input id="link" type="url" placeholder="Paste a realtor.ca link" aria-label="realtor.ca link" style="min-width:200px;width:220px;padding:8px 14px;border-radius:24px"><button class="btn" type="submit">Add from link</button></form>
     <button class="ghost" id="new">Add blank</button>
   </nav>
 </header>
 <div id="msg">Drag a tile to change its stage or reorder it. Click a tile to edit it. Changes save automatically.</div>
+<div id="refBox" hidden style="position:fixed;inset:0;background:rgba(24,14,48,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-label="Refresh listings" style="background:var(--card);border-radius:16px;padding:20px;width:min(680px,100%);max-height:90vh;overflow:auto"><div class="row"><h2 style="margin:0;font-size:18px">Refresh listings</h2><button class="ghost" id="refClose">Close</button></div><div class="sub" id="refSub" style="margin:6px 0 12px"></div><div id="refBody"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ghost" id="refStop" hidden>Stop</button><button class="btn" id="refApply" hidden>Apply selected</button></div></div></div>
 <div id="expBox" hidden style="position:fixed;inset:0;background:rgba(24,14,48,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-label="Export PDF" style="background:var(--card);border-radius:16px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto"><div class="row"><h2 style="margin:0;font-size:18px">Export to PDF</h2><button class="ghost" id="expClose">Close</button></div><div class="sub" style="margin:6px 0 12px">Choose which homes to include. The file is sorted by priority.</div><div id="expBody"></div><div id="expErr" class="sub" style="min-height:18px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn" id="expGo">Download</button></div></div></div>
 <div class="wrap">
   <div class="board" id="board"></div>
@@ -478,6 +481,126 @@ $("#expGo").onclick=async()=>{
     $("#expBox").hidden=true;
   }catch(e){if(!(e&&e.code==="declined"))$("#expErr").textContent="Could not save the file ("+(e&&(e.code||e.message)||"error")+")."}
 };
+/* ---- Refresh listings (claude.ai copy only; uses Claude with web search) ---- */
+const refBox=$("#refBox");let refAbort=null,refChanges=[];
+function specsOf(h){const t=h.beds||"",o={};let m;
+  if(m=t.match(/(\d+)\s*bd/))o.bd=+m[1];o.den=/den/i.test(t);
+  if(m=t.match(/(\d+(?:\.\d)?)\s*ba/))o.ba=+m[1];
+  if(m=t.match(/([\d,]{3,6})\s*sq\s*ft/))o.sf=+m[1].replace(/,/g,"");return o}
+function specStr(o){const b=[];if(o.bd!=null)b.push(o.bd+" bd"+(o.den?" + den":""));if(o.ba!=null)b.push(o.ba+" ba");if(o.sf)b.push(o.sf.toLocaleString("en-CA")+" sq ft");return b.join(" \u00b7 ")}
+function numOrNull(v){const n=typeof v==="string"?parseFloat(v.replace(/[$,]/g,"")):v;return typeof n==="number"&&isFinite(n)&&n>0?n:null}
+function diffHome(h,r){
+  const out=[],today=new Date().toISOString().slice(0,10);let noteAdd=[];
+  const price=numOrNull(r.price);
+  if(price&&price>=100000&&price<=5000000&&price!==h.price){
+    out.push({id:h.id,label:h.price?"Price":"Price (was missing)",old:h.price?money(h.price):"none",nw:money(price),patch:{price},noteAdd:h.price?"Price changed from "+money(h.price)+" to "+money(price)+" (checked "+today+").":""});
+  }
+  const cur=specsOf(h),nw=Object.assign({},cur);
+  const bd=numOrNull(r.beds),ba=numOrNull(r.baths),sf=numOrNull(r.sqft);
+  if(bd&&bd<=8)nw.bd=bd;if(ba&&ba<=8)nw.ba=ba;if(sf&&sf>=300&&sf<=10000)nw.sf=Math.round(sf);
+  if(bd&&r.den===true)nw.den=true;
+  const a=specStr(cur),b=specStr(nw);
+  if(b&&a!==b)out.push({id:h.id,label:a?"Details":"Details (were missing)",old:a||"none",nw:b,patch:{beds:b}});
+  const oh=typeof r.openHouse==="string"?r.openHouse.trim().slice(0,40):"";
+  if(oh&&oh.toLowerCase()!=="none"&&oh!==h.oh)out.push({id:h.id,label:"Open house",old:h.oh||"none",nw:oh,patch:{oh}});
+  const n=h.note||"";
+  const strata=numOrNull(r.strata),built=numOrNull(r.built),mls=typeof r.mls==="string"&&/^R\d{7}$/.test(r.mls.trim())?r.mls.trim():"";
+  if(mls&&!/\bR\d{7}\b/.test(n))noteAdd.push("MLS "+mls);
+  if(strata&&strata<3000&&!/strata/i.test(n))noteAdd.push("Strata $"+strata+"/mo");
+  if(built&&built>1950&&built<2100&&!/built/i.test(n))noteAdd.push("Built "+Math.round(built));
+  if(noteAdd.length)out.push({id:h.id,label:"Missing info to add to notes",old:"none",nw:noteAdd.join(", "),patch:{},noteAdd:noteAdd.join(". ")+"."});
+  const u=typeof r.url==="string"?r.url.trim():"";
+  if(!h.url&&/^https:\/\/www\.realtor\.ca\/real-estate\/\d+\//.test(u))out.push({id:h.id,label:"Listing link",old:"none",nw:u,patch:{url:u}});
+  const st=String(r.status||"").toLowerCase();
+  if(st==="sold"||st==="removed"||st==="expired"||st==="cancelled")out.push({id:h.id,label:"Status: "+st,old:stageName(h.col),nw:"Sold or passed",patch:{col:"done"},off:true,noteAdd:"Looks "+st+" as of "+today+"."});
+  else if(st==="pending"||st==="conditional"||st==="under contract")out.push({id:h.id,label:"Status: "+st,old:"",nw:"Add a note that it is "+st,patch:{},noteAdd:"Reported "+st+" as of "+today+".",off:false});
+  return out;
+}
+function stageName(c){const s=STAGES.find(x=>x[0]===c);return s?s[1]:c}
+function refPrompt(h){
+  const mls=((h.note||"").match(/\bR\d{7}\b/)||[""])[0];
+  return "You are checking one current MLS listing in Langley, British Columbia, Canada. Use web search to find its latest details (realtor.ca, brokerage pages, Redfin, Zolo, Rew, Zillow and similar aggregator pages are fine).\n"+
+  "Listing: "+h.addr+", "+(h.area||"Langley")+", BC"+(mls?". MLS number "+mls:"")+(h.url?". Link: "+h.url:"")+".\n"+
+  "What I have now: asking price "+(h.price?"$"+h.price:"unknown")+"; details: "+(h.beds||"none")+".\n"+
+  "Rules: match the exact unit number and street. Report only what a source states; use null for anything you cannot find. Never guess. Prefer the newest source. Price is the current asking price in CAD.\n"+
+  "Answer with ONLY a JSON object, no other text: {\"found\":true|false,\"status\":\"active|pending|sold|removed|unknown\",\"price\":number|null,\"beds\":number|null,\"den\":true|false|null,\"baths\":number|null,\"sqft\":number|null,\"strata\":number|null,\"built\":number|null,\"mls\":string|null,\"openHouse\":string|null,\"url\":string|null,\"asOf\":string|null,\"confidence\":\"high|medium|low\"}. baths may be 2.5. openHouse is a short text like \"Sat Jan 10, 2-4pm\" or null. url must be the realtor.ca listing page if you saw it.";
+}
+function parseJsonLoose(t){const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a<0||b<a)return null;try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
+async function runRefresh(){
+  let sample=null;try{sample=await claude.use("sample")}catch(e){}
+  refBox.hidden=false;const body=$("#refBody");body.textContent="";$("#refApply").hidden=true;
+  if(!sample){$("#refSub").textContent="Refreshing needs Claude with web search, which isn't available in this view.";return}
+  const list=homes.filter(h=>h.col!=="done").sort((a,b)=>(a.ord||0)-(b.ord||0));
+  if(!list.length){$("#refSub").textContent="No active homes to check.";return}
+  refAbort=new AbortController();refChanges=[];
+  const stop=$("#refStop");stop.hidden=false;
+  const prog=el("div","sub");const bar=el("div");bar.style.cssText="height:6px;border-radius:3px;background:var(--line,#e3e2e7);margin:8px 0;overflow:hidden";const fill=el("div");fill.style.cssText="height:100%;width:0;background:#764edd;transition:width .3s";bar.append(fill);body.append(prog,bar);
+  const results=[],notFound=[],failed=[];let stopped=false,limited=false;
+  $("#refSub").textContent="Claude is searching the web for each home. This takes a minute or two. Nothing is saved until you approve it.";
+  for(let i=0;i<list.length;i++){
+    if(refAbort.signal.aborted){stopped=true;break}
+    const h=list[i];prog.textContent="Checking "+(i+1)+" of "+list.length+": "+h.addr;fill.style.width=(i/list.length*100)+"%";
+    try{
+      const res=await sample(refPrompt(h),{webSearch:true,cache:false,signal:refAbort.signal});
+      const r=parseJsonLoose(res.text||"");
+      if(!r){failed.push(h.addr);continue}
+      if(r.found===false){notFound.push(h.addr);continue}
+      const src=(res.sources||[]).filter(x=>x&&/^https?:\/\//.test(x.url)).slice(0,3);
+      results.push({h,r,src,ch:diffHome(h,r)});
+    }catch(e){
+      if(refAbort.signal.aborted){stopped=true;break}
+      if(e&&e.code==="rate_limited"){limited=true;break}
+      if(e&&e.code==="not_granted"){$("#refSub").textContent="Web search wasn't allowed for this page.";stop.hidden=true;return}
+      failed.push(h.addr);
+    }
+  }
+  refAbort=null;stop.hidden=true;fill.style.width="100%";
+  const done=results.length+notFound.length+failed.length;
+  prog.textContent=(stopped?"Stopped. ":limited?"Hit a usage limit, so stopping early. ":"Done. ")+"Checked "+done+" of "+list.length+" homes.";
+  showRefResults(results,notFound,failed);
+}
+function showRefResults(results,notFound,failed){
+  const body=$("#refBody");refChanges=[];
+  const withCh=results.filter(x=>x.ch.length),none=results.filter(x=>!x.ch.length);
+  $("#refSub").textContent="Review what Claude found. It comes from web search, so it can be wrong or out of date: tick only what you trust. Open the listing to confirm anything important.";
+  withCh.forEach(x=>{
+    const card=el("div");card.style.cssText="border:1px solid var(--line,#e3e2e7);border-radius:12px;padding:10px 12px;margin-top:10px";
+    const t=el("div",null,x.h.addr);t.style.fontWeight="600";card.append(t);
+    const meta=el("div","sub","Confidence: "+(x.r.confidence||"unknown")+(x.r.asOf?". Source date: "+String(x.r.asOf).slice(0,30):""));card.append(meta);
+    x.ch.forEach(c=>{
+      const row=document.createElement("label");row.style.cssText="display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:13px;flex-direction:row;font-weight:400";
+      const cb=document.createElement("input");cb.type="checkbox";cb.checked=!c.off;cb.style.cssText="width:auto;margin-top:2px";
+      c.cb=cb;refChanges.push(c);
+      const tx=el("span");tx.append(el("b",null,c.label+": "));tx.append(document.createTextNode((c.old?c.old+" \u2192 ":"")+c.nw));
+      row.append(cb,tx);card.append(row);
+    });
+    if(x.src.length){const sr=el("div","sub");sr.append("Sources: ");x.src.forEach((s,i)=>{const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=(s.title||s.url).slice(0,40);if(i)sr.append(", ");sr.append(a)});card.append(sr)}
+    body.append(card);
+  });
+  const sum=[];
+  if(!withCh.length)sum.push("No changes found.");
+  if(none.length)sum.push(none.length+" homes already match what Claude found: "+none.map(x=>x.h.addr).join("; ")+".");
+  if(notFound.length)sum.push("Could not find online: "+notFound.join("; ")+".");
+  if(failed.length)sum.push("Could not read a result for: "+failed.join("; ")+".");
+  sum.forEach(t=>{const d=el("div","sub",t);d.style.marginTop="10px";body.append(d)});
+  const ap=$("#refApply");ap.hidden=!refChanges.length;
+}
+$("#refApply").onclick=()=>{
+  const by={};
+  refChanges.filter(c=>c.cb.checked).forEach(c=>{const o=by[c.id]||(by[c.id]={patch:{},add:[]});Object.assign(o.patch,c.patch);if(c.noteAdd)o.add.push(c.noteAdd)});
+  let n=0;
+  Object.keys(by).forEach(id=>{
+    const h=homes.find(x=>x.id===id);if(!h)return;const o=by[id];
+    if(o.add.length)o.patch.note=(h.note?h.note.replace(/\s*$/,"")+"\n":"")+o.add.join(" ");
+    save(id,o.patch);n++;
+  });
+  refBox.hidden=true;render();panel();
+  note(n?"Updated "+n+" home"+(n>1?"s":"")+" from the refresh. Open a tile to see the notes.":"Nothing was selected, so nothing changed.");
+};
+$("#refStop").onclick=()=>{if(refAbort)refAbort.abort()};
+$("#refClose").onclick=()=>{if(refAbort)refAbort.abort();refBox.hidden=true};
+if(window.claude&&window.claude.use){$("#refresh").hidden=false;$("#refresh").onclick=runRefresh}
+
 render();
 (async()=>{
   try{db=await claude.use("db")}catch(e){db=null}
