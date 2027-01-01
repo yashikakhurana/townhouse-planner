@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Home search tracker</title>
 <style>
-#refBox[hidden]{display:none!important}
+#synBox[hidden],#refBox[hidden]{display:none!important}
 :root{color-scheme:light;--ink:#180e30;--mute:#5b5270;--line:#e3e2e7;--bg:#f7f6fb;--col:#efedf2;--card:#fff;--acc:#764edd;--accd:#5939a8;--soft:#f5ecff;--soft2:#3e2976;--bd:#9a98a0}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;display:flex;flex-direction:column}
@@ -80,13 +80,22 @@ input,textarea,select{padding:9px 12px;border:1px solid var(--bd);border-radius:
     <div class="seg" role="group" aria-label="View"><button id="vBoard" class="on">Board</button><button id="vMap">Map</button></div>
     <a href="index.html">Planner</a><a href="listings.html">Listings</a><a href="shortlist.html">Shortlist</a><a class="on" href="tracker.html">Tracker</a>
     <button class="ghost" id="sort">Sort: manual</button>
-    <button class="ghost" id="refresh" hidden>Refresh listings</button>
+    <button class="ghost" id="sync">Sync from realtor.ca</button>
+    <button class="ghost" id="refresh" hidden>Refresh with Claude</button>
     <button class="ghost" id="export">Export PDF</button>
     <form id="linkForm" style="display:flex;gap:6px"><input id="link" type="url" placeholder="Paste a realtor.ca link" aria-label="realtor.ca link" style="min-width:200px;width:220px;padding:8px 14px;border-radius:24px"><button class="btn" type="submit">Add from link</button></form>
     <button class="ghost" id="new">Add blank</button>
   </nav>
 </header>
 <div id="msg">Drag a tile to change its stage or reorder it. Click a tile to edit it. Changes save automatically.</div>
+<div id="synBox" hidden style="position:fixed;inset:0;background:rgba(24,14,48,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-label="Sync from realtor.ca" style="background:var(--card);border-radius:16px;padding:20px;width:min(640px,100%);max-height:90vh;overflow:auto"><div class="row"><h2 style="margin:0;font-size:18px">Sync from realtor.ca</h2><button class="ghost" id="synClose">Close</button></div>
+<div class="sub" style="margin:6px 0 10px">A page here cannot open realtor.ca itself, so your own browser does the reading. One-time setup: drag the button below to your bookmarks bar (or copy its code into a new bookmark's URL).</div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><a id="synBm" class="btn" style="text-decoration:none;cursor:grab" draggable="true">Copy listing to tracker</a><button class="ghost" id="synCopyCode">Copy bookmark code</button><span class="sub" id="synCodeMsg"></span></div>
+<ol class="sub" style="margin:0 0 10px;padding-left:18px;line-height:1.6"><li>Open a listing on realtor.ca and click the bookmark. It copies that listing's details.</li><li>Come back here and paste into the box (one per line, so you can do several homes in a row).</li><li>Press Review changes. You approve each price or detail change before it is saved.</li></ol>
+<textarea id="synTxt" rows="4" placeholder="Paste copied listings here (they start with TTRK1:)" style="width:100%"></textarea>
+<div id="synErr" class="sub" style="min-height:18px;margin-top:6px"></div>
+<div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap"><button class="ghost" id="synJson">Show my data as JSON</button><button class="btn" id="synGo">Review changes</button></div>
+<textarea id="synOut" rows="6" hidden readonly style="width:100%;margin-top:8px;font-family:ui-monospace,monospace;font-size:11px"></textarea></div></div>
 <div id="refBox" hidden style="position:fixed;inset:0;background:rgba(24,14,48,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-label="Refresh listings" style="background:var(--card);border-radius:16px;padding:20px;width:min(680px,100%);max-height:90vh;overflow:auto"><div class="row"><h2 style="margin:0;font-size:18px">Refresh listings</h2><button class="ghost" id="refClose">Close</button></div><div class="sub" id="refSub" style="margin:6px 0 12px"></div><div id="refBody"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="ghost" id="refStop" hidden>Stop</button><button class="btn" id="refApply" hidden>Apply selected</button></div></div></div>
 <div id="expBox" hidden style="position:fixed;inset:0;background:rgba(24,14,48,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px"><div role="dialog" aria-label="Export PDF" style="background:var(--card);border-radius:16px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto"><div class="row"><h2 style="margin:0;font-size:18px">Export to PDF</h2><button class="ghost" id="expClose">Close</button></div><div class="sub" style="margin:6px 0 12px">Choose which homes to include. The file is sorted by priority.</div><div id="expBody"></div><div id="expErr" class="sub" style="min-height:18px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn" id="expGo">Download</button></div></div></div>
 <div class="wrap">
@@ -245,7 +254,7 @@ function parseListing(txt){
   let half=g(/(\d+)\s*(?:half|1\/2|partial)[\s-]*bath/i)||g(/(?:half|partial)[\s-]*bath(?:room)?s?\W{0,4}(\d+)/i);
   let ba=null;
   if(full!=null)ba=Number(full)+(half?Number(half)*0.5:0);
-  else{const b=g(/bath(?:room)?s?(?: \(total\))?\W{0,4}(\d{1,2}(?:\.\d)?)\b/i)||g(/(?<![\w.,$])(\d{1,2}(?:\.\d)?)[ ]*(?:bath(?:room)?s?|ba)\b/i);if(b)ba=Number(b)}
+  else{const b=g(/bath(?:room)?s?(?: \(total\))?\W{0,4}(\d{1,2}(?:\.\d)?)(?![\d,])/i)||g(/(?<![\w.,$])(\d{1,2}(?:\.\d)?)[ ]*(?:bath(?:room)?s?|ba)\b/i);if(b)ba=Number(b)}
   if(ba!=null)out.ba=ba;
   const sf=g(/(\d,\d{3}|\d{3,4})\s*(?:sq\.?\s?ft|sqft|square\s*feet|sf)\b/i)||g(/(?:interior|floor|living)\s*(?:size|area)\W{0,12}(\d,?\d{3})/i);
   if(sf)out.sf=num(sf);
@@ -493,7 +502,7 @@ function diffHome(h,r){
   const out=[],today=new Date().toISOString().slice(0,10);let noteAdd=[];
   const price=numOrNull(r.price);
   if(price&&price>=100000&&price<=5000000&&price!==h.price){
-    out.push({id:h.id,label:h.price?"Price":"Price (was missing)",old:h.price?money(h.price):"none",nw:money(price),patch:{price},noteAdd:h.price?"Price changed from "+money(h.price)+" to "+money(price)+" (checked "+today+").":""});
+    out.push({id:h.id,label:h.price?"Price":"Price (was missing)",old:h.price?money(h.price):"none",nw:money(price),patch:h.price?{price,hist:(h.hist||[]).concat([{d:today,p:h.price}])}:{price},noteAdd:h.price?"Price changed from "+money(h.price)+" to "+money(price)+" (checked "+today+").":""});
   }
   const cur=specsOf(h),nw=Object.assign({},cur);
   const bd=numOrNull(r.beds),ba=numOrNull(r.baths),sf=numOrNull(r.sqft);
@@ -600,6 +609,49 @@ $("#refApply").onclick=()=>{
 $("#refStop").onclick=()=>{if(refAbort)refAbort.abort()};
 $("#refClose").onclick=()=>{if(refAbort)refAbort.abort();refBox.hidden=true};
 if(window.claude&&window.claude.use){$("#refresh").hidden=false;$("#refresh").onclick=runRefresh}
+
+/* ---- Sync from realtor.ca via bookmarklet ---- */
+const BM="javascript:(function(){try{var d={u:location.href,t:document.title,x:(document.body.innerText||'').slice(0,14000)};var s='TTRK1:'+btoa(unescape(encodeURIComponent(JSON.stringify(d))));var ta=document.createElement('textarea');ta.value=s;ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(ta);ta.select();var ok=document.execCommand('copy');ta.remove();alert(ok?'Copied. Paste it into your tracker (Sync from realtor.ca).':'Could not copy. Try again after clicking on the page.')}catch(e){alert('Could not read this page: '+e)}})();";
+const synBox=$("#synBox");
+$("#synBm").setAttribute("href",BM);$("#synBm").onclick=e=>{e.preventDefault();$("#synCodeMsg").textContent="Drag this button to your bookmarks bar. Clicking it here does nothing."};
+$("#sync").onclick=()=>{synBox.hidden=false;$("#synErr").textContent="";$("#synOut").hidden=true};
+$("#synClose").onclick=()=>{synBox.hidden=true};
+$("#synCopyCode").onclick=async()=>{
+  const m=$("#synCodeMsg");
+  try{await navigator.clipboard.writeText(BM);m.textContent="Copied. Make a new bookmark and paste this as its URL."}
+  catch(e){const o=$("#synOut");o.hidden=false;o.value=BM;o.select();m.textContent="Select and copy the code below."}
+};
+$("#synJson").onclick=()=>{const o=$("#synOut");o.hidden=false;o.value=JSON.stringify(homes,null,1);o.select()};
+function listingId(u){const m=String(u||"").match(/\/real-estate\/(\d+)\//);return m?m[1]:""}
+function normAddr(a){return String(a||"").toLowerCase().replace(/[^a-z0-9]+/g," ").replace(/\b(street)\b/g,"st").replace(/\b(avenue)\b/g,"ave").trim()}
+function matchHome(rec,text){
+  const id=listingId(rec.u);
+  if(id){const h=homes.find(x=>x.url&&listingId(x.url)===id);if(h)return h}
+  const mls=(text.match(/\bR\d{7}\b/)||[""])[0];
+  if(mls){const h=homes.find(x=>(x.note||"").includes(mls));if(h)return h}
+  const low=normAddr(rec.t+" "+text.slice(0,1500));
+  return homes.find(x=>{const a=normAddr(x.addr);return a&&low.includes(a)})||null;
+}
+$("#synGo").onclick=()=>{
+  const err=$("#synErr");err.textContent="";
+  const lines=$("#synTxt").value.split(/\s+/).map(x=>x.trim()).filter(x=>x.startsWith("TTRK1:"));
+  if(!lines.length){err.textContent="Nothing to read yet. Paste what the bookmark copied (it starts with TTRK1:).";return}
+  const results=[],unmatched=[];
+  lines.forEach(l=>{
+    let rec;try{rec=JSON.parse(decodeURIComponent(escape(atob(l.slice(6)))))}catch(e){unmatched.push("(unreadable paste)");return}
+    const text=String(rec.x||"");
+    const h=matchHome(rec,text);
+    if(!h){unmatched.push(String(rec.t||rec.u||"unknown page").slice(0,60));return}
+    const p=parseListing(text);
+    const r={found:true,price:p.price||null,beds:p.bd,den:!!p.den,baths:p.ba,sqft:p.sf,strata:p.strata,built:p.built,mls:p.mls||null,openHouse:p.oh||null,url:/^https:\/\/www\.realtor\.ca\/real-estate\/\d+\//.test(rec.u||"")?String(rec.u).split("?")[0]:null,confidence:"read from the page itself"};
+    if(/no longer available|has been removed|listing (was )?(sold|removed)/i.test(text.slice(0,4000)))r.status="removed";
+    results.push({h,r,src:[],ch:diffHome(h,r)});
+  });
+  synBox.hidden=true;$("#synTxt").value="";
+  refBox.hidden=false;$("#refBody").textContent="";$("#refStop").hidden=true;
+  showRefResults(results,[],[]);unmatched.forEach(u=>{const d=el("div","sub","No matching tile for: "+u);d.style.marginTop="6px";$("#refBody").append(d)});
+  $("#refSub").textContent="Read straight from the realtor.ca pages you copied. Tick what you want to save. "+(unmatched.length?"Some pages did not match a tile (listed below as not found).":"");
+};
 
 render();
 (async()=>{
